@@ -96,6 +96,35 @@ button:focus-visible{outline:3px solid var(--glass);outline-offset:2px}
 .dec{padding:10px 0;border-bottom:1px dashed var(--line);font-size:15px}
 .dec .when{font-size:12.5px;color:var(--muted);font-weight:600}
 .dec .out{font-size:13.5px;margin-top:3px;color:var(--muted)}
+.flair{position:absolute;z-index:3;max-width:240px;background:var(--card);border-radius:12px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:13px;pointer-events:none;border-top:4px solid #c9a227;animation:flair 2.6s ease-out forwards}
+.flair.good{border-top-color:var(--good)}.flair.bad{border-top-color:var(--coral)}
+.flair b{font-size:15px}.flair.good b{color:var(--good)}.flair.bad b{color:var(--coral)}
+.flair .fc{color:var(--muted);font-size:12px}
+.flair .tg{display:block;margin-top:3px;font-weight:600}.flair .tg.g{color:var(--good)}.flair .tg.b{color:var(--coral)}
+@keyframes flair{0%{opacity:0;transform:translateY(10px) scale(.9)}10%{opacity:1;transform:none}80%{opacity:1;transform:translateY(-6px)}100%{opacity:0;transform:translateY(-18px)}}
+.burst{position:absolute;z-index:2;border-radius:50%;border:4px solid #c9a227;pointer-events:none;animation:burst .65s ease-out forwards}
+.burst.good{border-color:#2f8f5b}.burst.bad{border-color:#e4572e}
+@keyframes burst{from{transform:scale(.3);opacity:1}to{transform:scale(1.5);opacity:0}}
+#cele{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;padding:20px}
+#cele.open{display:flex}
+#cele.win{background:radial-gradient(circle at 50% 35%,#2f56b0,#16244f 70%)}
+#cele.lose{background:linear-gradient(#2a3346,#151b27)}
+#conf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cc{position:relative;background:var(--card);color:var(--ink);border-radius:18px;max-width:420px;width:100%;padding:24px 20px 20px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.win .cc{animation:pop .5s cubic-bezier(.2,1.5,.4,1)}.lose .cc{animation:sag .6s ease-out}
+@keyframes pop{from{transform:scale(.7);opacity:0}}@keyframes sag{from{transform:translateY(-24px);opacity:0}}
+.cc .kind{font-size:13px;font-weight:700;color:var(--muted)}
+.cc h2{font-size:clamp(34px,10vw,46px);line-height:1.05;margin:6px 0 4px}
+.win .cc h2{color:var(--teal)}.lose .cc h2{color:var(--coral)}
+.pct{font:800 52px/1 "Golos Text",sans-serif;color:var(--good);margin:6px 0 2px}.pct:empty{display:none}
+.pct small{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-top:4px}
+.cc p{margin:10px 0 14px;font-size:15px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.chips div{background:var(--soft);border-radius:10px;padding:8px 6px}
+.chips small{display:block;font-size:11.5px;color:var(--muted);line-height:1.2}
+.chips b{display:block;font-size:14px;margin-top:3px}
+.cc .done{justify-content:center}
+@media(prefers-reduced-motion:reduce){.flair,.burst,.win .cc,.lose .cc{animation:none}.flair{transition:none}}
 #sheet h2{margin:0 0 4px;font-size:22px}
 #sheet h3{margin:16px 0 6px;font-size:15px}
 .row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:14px}
@@ -231,6 +260,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--coral)}
  <div class="done"><button class="btn go" id="aboutPlay2">Start playing</button><a class="btn" href="./" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Back to Housing Maps</a></div>
 </div>
 </div>
+<div id="cele" role="dialog" aria-modal="true" aria-labelledby="celeT"><canvas id="conf"></canvas><div class="cc"><div class="kind" id="celeK"></div><h2 id="celeT"></h2><div class="pct" id="celePct"></div><p id="celeP"></p><div class="chips" id="celeC"></div><div class="done" id="celeB"></div></div></div>
 <div id="sheet"></div>
 <div id="modal"><div class="card" id="mcard"></div></div>
 
@@ -360,7 +390,7 @@ function calibrate(){
 /* ---------- new game / save ---------- */
 function newGame(){
  G=genMap();S=fresh();
- calibrate();S.start=snapLite();S.dec=[];S.hist=[];S.millLogged=S.mill;sel=-1;save();refresh();
+ calibrate();S.start=snapLite();S.termStart=S.start;S.dec=[];S.hist=[];S.millLogged=S.mill;sel=-1;save();refresh();
  setTimeout(()=>showModal({kind:'Welcome, Planning Director',title:'New London needs a plan',
   body:'You run planning for a harbor city of about 27,000. Zone homes and businesses, keep the budget out of the red, and get through storms on the Thames and the Sound. An election comes every two years: keep approval at 45% or higher to stay in office.',
   choices:[{t:'Start planning',s:'Tip: tap Inspect, then any block. Drag to pan, pinch or use + to zoom.',f:()=>{}}]}),50);
@@ -381,7 +411,7 @@ function updateApproval(s){
 
 /* ---------- monthly turn ---------- */
 function step(){
- if(S.over||$('modal').classList.contains('open'))return;
+ if(S.over||$('modal').classList.contains('open')||$('cele').classList.contains('open'))return;
  advance();
  migrate();S.hist.push(snapLite());
  const m=S.month%12;
@@ -415,10 +445,9 @@ function election(){
  logD({type:'election',pct:a,won:a>=45});
  if(a<45)gameOver('Voted out',`Approval was ${a}% on election day. The new council hired a different planning director.`);
  else{S.term++;mood({home:2,rent:2,biz:2,env:2});
-  showModal({kind:'Election day',title:`Re-elected with ${a}% approval`,body:`The council keeps you on for term ${S.term}. The goals reset from today's city.`,choices:[{t:'Keep going',f:()=>{const s=stats();S.goal={pop:s.pop,gl:s.gl}}}]})}
+  celebrateWin(a)}
 }
-function gameOver(t,b){S.over=true;stopAuto();const s=stats();
- showModal({kind:'Game over',title:t,body:`${b} You served ${Math.floor(S.month/12)} years and ${S.month%12} months, with ${num(s.pop)} residents.`,choices:[{t:'See how it went',s:'Your decisions and what came of them',f:()=>openSummary(true)},{t:'Start a new city',f:newGame}]})}
+function gameOver(t,b){S.over=true;stopAuto();save();loseScreen(t,b)}
 
 /* ---------- events & disasters ---------- */
 const ev=[
@@ -501,11 +530,12 @@ function apply(i){
  if(tool==='inspect'){sel=i;refresh();return}
  const tiles=[];const r=brush===3&&!['wall','repair','road'].includes(tool)?1:0;
  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(inb(x+dx,y+dy))tiles.push(idx(x+dx,y+dy));
- let spent=0,done=0,why='';
+ let spent=0,done=0,why='';const m0={...S.mood};
+ const pre=tiles.map(j=>{const c=G[j];return{old:c.t,occ:c.lvl>0,res:['resL','resH'].includes(c.t),flood:c.flood,prot:protectedBy(j),nearCom:near(j,'com',2)}});
  for(const j of tiles){const res=act(j);if(res.ok){spent+=res.cost;done++}else why=why||res.why}
  sel=i;
  if(done){const nm=G[i].name;logD({type:'act',tool,n:done,cost:spent,place:nm&&!/St$|Ave$|Route|I-95/.test(nm)?nm:''})}
- if(done)toast(`${TOOLS.find(t=>t.id===tool).label}: ${done} block${done>1?'s':''} · ${money(spent)}`);else if(why)toast(why,'bad');
+ if(done)showFlair(i,rateMove(tool,m0,pre,done,i),spent);else if(why)toast(why,'bad');
  save();refresh();
 }
 function act(i){
@@ -822,6 +852,84 @@ function openSummary(final){
   ...D.map(e=>{const d=decText(e);return`- ${mdate(e.m)}: ${d.t}${d.cost?` (${money(d.cost)})`:''}`})].join('\n');
   const done=()=>{$('copySum').textContent='Copied'};
   try{navigator.clipboard.writeText(txt).then(done,()=>{$('copySum').textContent='Copy not allowed here'})}catch(e){$('copySum').textContent='Copy not allowed here'}};
+}
+
+/* ---------- flair: rate each move on the map ---------- */
+const GS={home:'Homeowners',rent:'Renters',biz:'Businesses',env:'Environmentalists'},GW={home:.35,rent:.25,biz:.2,env:.2};
+function rateMove(t,m0,pre,done,cx){
+ const tags=[],mt=[];let sc=0;
+ for(const k in GS){const d=S.mood[k]-m0[k];if(Math.abs(d)>=.3){mt.push({t:`${GS[k]} ${d>0?'like it':'object'}`,g:d>0,a:Math.abs(d)});sc+=d*GW[k]}}
+ const fl=pre.filter(p=>p.flood&&!p.prot).length;
+ if(['resL','resH','com','ind'].includes(t)){
+  if(fl){tags.push({t:fl>1?`${fl} blocks in the flood zone`:'In the flood zone',g:false});sc-=.25+(t==='ind'?.2:0)}
+  if(t==='resH'&&pre.some(p=>p.nearCom)){tags.push({t:'Walkable to shops',g:true});sc+=.25}
+  if(t==='com'||t==='ind'){tags.push({t:'More jobs and tax base',g:true});sc+=.2}
+  if(t==='resH'||t==='resL'){const s=stats();if(s.resD>.15){tags.push({t:'Housing is in demand',g:true});sc+=.2}else if(s.resD<-.1){tags.push({t:'Low housing demand',g:false});sc-=.1}}
+  if(pre.some(p=>p.occ&&p.res&&!(p.old==='resL'&&t==='resH'))){tags.push({t:'Displaces residents',g:false});sc-=.2}
+ }
+ if(t==='park'){tags.push({t:'Raises nearby values',g:true});sc+=.2}
+ if(t==='wall'){let n=0;const x=cx%W,y=(cx/W)|0;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)if(inb(x+dx,y+dy)){const c=G[idx(x+dx,y+dy)];if(c.flood&&(c.lvl>0||c.t==='inst'))n++}
+  tags.push({t:n?`Protects ${n} block${n>1?'s':''}`:'Little to protect here',g:n>0});sc+=n?.2+n*.04:-.2}
+ if(t==='repair'){tags.push({t:'Back in business',g:true});sc+=.3}
+ if(t==='doze'&&pre.some(p=>p.old==='park')){tags.push({t:'Lost a park',g:false});sc-=.3}
+ if(t==='road'){tags.push({t:'Opens land to build',g:true});sc+=.05}
+ const title=sc>.5?'Great move!':sc>.08?'Good move':sc<-.5?'Bad move':sc<-.08?'Risky move':'Mixed reaction';
+ mt.sort((a,b)=>b.a-a.a);const all=[...tags,...mt.slice(0,2)],seen=new Set(),uniq=all.filter(x=>!seen.has(x.t)&&seen.add(x.t)).sort((a,b)=>(b.g===(sc>=0))-(a.g===(sc>=0))).slice(0,3);
+ return{title,good:sc>.08,bad:sc<-.08,tags:uniq};
+}
+function showFlair(i,r,cost){
+ const wrap=$('mapwrap'),W0=wrap.clientWidth,x=((i%W)+.5-cam.x)*cam.s,y=(((i/W)|0)+.5-cam.y)*cam.s;
+ const tone=r.good?'good':r.bad?'bad':'meh';
+ const b=document.createElement('div');b.className='burst '+tone;const sz=Math.max(30,cam.s*2.2);
+ b.style.cssText=`left:${x-sz/2}px;top:${y-sz/2}px;width:${sz}px;height:${sz}px`;wrap.appendChild(b);setTimeout(()=>b.remove(),700);
+ document.querySelectorAll('.flair').forEach(f=>f.remove());
+ const f=document.createElement('div');f.className='flair '+tone;
+ f.innerHTML=`<b>${esc(r.title)}</b>${cost?` <span class="fc">${money(cost)}</span>`:''}${r.tags.map(t=>`<span class="tg ${t.g?'g':'b'}">${t.g?'+':'−'} ${esc(t.t)}</span>`).join('')}`;
+ wrap.appendChild(f);const fw=f.offsetWidth,fh=f.offsetHeight;
+ f.style.left=clamp(x-fw/2,8,W0-fw-60)+'px';f.style.top=clamp(y-fh-cam.s*.8,8,wrap.clientHeight-fh-8)+'px';
+ setTimeout(()=>f.remove(),2600);
+}
+
+/* ---------- election day screens ---------- */
+let confRAF=0;
+function confetti(){
+ const c=$('conf'),x=c.getContext('2d'),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;x.setTransform(d,0,0,d,0,0);
+ const cols=['#20326e','#1f73ae','#76b053','#e4572e','#f2c94c','#a9d48c','#ffffff'],R=Math.random;
+ const mk=(ox,oy,ang,spread,n)=>Array.from({length:n},()=>{const a=ang+(R()-.5)*spread,v=8+R()*10;return{x:ox,y:oy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:R()*6.3,vr:(R()-.5)*.35,s:6+R()*7,c:cols[(R()*cols.length)|0],wob:R()*6}});
+ const P=[...mk(0,h,-1.05,.7,90),...mk(w,h,-2.09,.7,90),...mk(w/2,h*.3,-1.57,2.6,70)];
+ const paint=()=>{x.clearRect(0,0,w,h);for(const p of P){x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2*(.6+.4*Math.sin(p.wob)));x.restore()}};
+ cancelAnimationFrame(confRAF);
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){P.forEach(p=>{p.x=R()*w;p.y=R()*h});paint();return}
+ const t0=performance.now();
+ const f=t=>{for(const p of P){p.vy+=.22;p.vx*=.985;p.vy*=.99;p.x+=p.vx+Math.sin(p.wob)*.6;p.y+=p.vy;p.r+=p.vr;p.wob+=.12}paint();if(t-t0<5000)confRAF=requestAnimationFrame(f);else x.clearRect(0,0,w,h)};
+ confRAF=requestAnimationFrame(f);
+}
+function endScreen(o){
+ stopAuto();cancelAnimationFrame(confRAF);{const c=$('conf');c.getContext('2d').clearRect(0,0,c.width,c.height)}const el=$('cele');el.className='open '+o.mode;
+ $('celeK').textContent=o.kind;$('celeT').textContent=o.title;$('celePct').innerHTML=o.big?`${esc(o.big)}<small>${esc(o.bigL)}</small>`:'';
+ $('celeP').textContent=o.body;
+ $('celeC').innerHTML=o.chips.map(([l,v,c])=>`<div><small>${esc(l)}</small><b class="${c||''}">${esc(v)}</b></div>`).join('');
+ $('celeB').innerHTML=o.btns.map((b,i)=>`<button class="btn${i===0?' go':''}" data-i="${i}">${esc(b.t)}</button>`).join('');
+ $('celeB').querySelectorAll('button').forEach(b=>b.onclick=()=>{el.className='';cancelAnimationFrame(confRAF);o.btns[+b.dataset.i].f()});
+ if(o.mode==='win')confetti();
+ setTimeout(()=>{const b=$('celeB').querySelector('button');if(b)b.focus()},50);
+}
+function termChips(){
+ const s=snapLite(),t=S.termStart||S.start||s,dp=s.pop-t.pop,ks=Object.keys(GS).sort((a,b)=>S.grp[b]-S.grp[a]);
+ return{s,dp,top:ks[0],low:ks[ks.length-1]};
+}
+function celebrateWin(a){
+ const{s,dp,top}=termChips();
+ endScreen({mode:'win',kind:`Election day · ${mdate(S.month)}`,title:'Re-elected!',big:a+'%',bigL:'of voters backed you',
+  body:`The council keeps you on for term ${S.term}. New goals start from today's city.`,
+  chips:[['Residents this term',(dp>=0?'+':'−')+num(Math.abs(dp)),dp>=0?'up':'dn'],['Yearly budget',(s.net>=0?'+':'−')+money(Math.abs(s.net)),s.net>=0?'up':'dn'],['Biggest fans',`${GN[top]} ${Math.round(S.grp[top])}%`,'up']],
+  btns:[{t:'Keep going',f:()=>{S.goal={pop:s.pop,gl:s.gl};S.termStart=s;save();refresh()}},{t:'See my progress',f:()=>{S.goal={pop:s.pop,gl:s.gl};S.termStart=s;save();openSummary(false)}}]});
+}
+function loseScreen(why,body){
+ const{s,low}=termChips(),st=S.start||s,dp=s.pop-st.pop,y=Math.floor(S.month/12),mo=S.month%12;
+ endScreen({mode:'lose',kind:why,title:'Better luck next time',big:'',bigL:'',body,
+  chips:[['Time in office',y?`${y} yr${y>1?'s':''} ${mo} mo`:`${mo} months`],['Residents',(dp>=0?'+':'−')+num(Math.abs(dp)),dp>=0?'up':'dn'],['Lost the most support',`${GN[low]} ${Math.round(S.grp[low])}%`,'dn']],
+  btns:[{t:'See how it went',f:()=>openSummary(true)},{t:'Start a new city',f:newGame}]});
 }
 
 /* ---------- input ---------- */
