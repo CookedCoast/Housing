@@ -93,6 +93,9 @@ button:focus-visible{outline:3px solid var(--glass);outline-offset:2px}
 .ab .mt td,.ab .mt th{text-align:left}
 .done{margin-top:28px;display:flex;gap:8px;flex-wrap:wrap}.done .btn{flex:0 1 auto;padding:12px 22px}
 #infoB{font:italic 700 20px Georgia,serif}
+.dec{padding:10px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.dec .when{font-size:12.5px;color:var(--muted);font-weight:600}
+.dec .out{font-size:13.5px;margin-top:3px;color:var(--muted)}
 #sheet h2{margin:0 0 4px;font-size:22px}
 #sheet h3{margin:16px 0 6px;font-size:15px}
 .row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:14px}
@@ -184,6 +187,9 @@ input[type=range]{width:100%;height:36px;accent-color:var(--coral)}
 
  <h3>Scenarios</h3>
  <p>Want to test a policy before trying it for real? Scenarios lets you pick a situation (Fort Trumbull's future, a shipyard hiring boom, a rough hurricane season or a state aid cut), choose your moves, and run five years in seconds. You get the pros and cons compared with doing nothing, the numbers, and an approval chart.</p>
+
+ <h3>Check how you're doing</h3>
+ <p>Open City Hall any time for a <b>Progress report</b>: what went well and what went badly, your numbers then and now, and every decision you made with what happened to the city in the 6 months after it. Tap <b>End game</b> for a final report. Both can be copied to share or compare in a group.</p>
 
  <h3>The tradeoffs it makes visible</h3>
  <ul>
@@ -354,7 +360,7 @@ function calibrate(){
 /* ---------- new game / save ---------- */
 function newGame(){
  G=genMap();S=fresh();
- calibrate();sel=-1;save();refresh();
+ calibrate();S.start=snapLite();S.dec=[];S.hist=[];S.millLogged=S.mill;sel=-1;save();refresh();
  setTimeout(()=>showModal({kind:'Welcome, Planning Director',title:'New London needs a plan',
   body:'You run planning for a harbor city of about 27,000. Zone homes and businesses, keep the budget out of the red, and get through storms on the Thames and the Sound. An election comes every two years: keep approval at 45% or higher to stay in office.',
   choices:[{t:'Start planning',s:'Tip: tap Inspect, then any block. Drag to pan, pinch or use + to zoom.',f:()=>{}}]}),50);
@@ -377,6 +383,7 @@ function updateApproval(s){
 function step(){
  if(S.over||$('modal').classList.contains('open'))return;
  advance();
+ migrate();S.hist.push(snapLite());
  const m=S.month%12;
  if(m===6)toast(`Budget season: the city is running ${money(stats().net)} a year at ${S.mill.toFixed(1)} mills`);
  if(S.cash<-15e6){gameOver('The state stepped in','The city ran out of money, and a state oversight board took control of the budget. Spending more than you collect only works for so long.');}
@@ -405,12 +412,13 @@ function advance(){
 }
 function election(){
  const a=Math.round(S.app);
+ logD({type:'election',pct:a,won:a>=45});
  if(a<45)gameOver('Voted out',`Approval was ${a}% on election day. The new council hired a different planning director.`);
  else{S.term++;mood({home:2,rent:2,biz:2,env:2});
   showModal({kind:'Election day',title:`Re-elected with ${a}% approval`,body:`The council keeps you on for term ${S.term}. The goals reset from today's city.`,choices:[{t:'Keep going',f:()=>{const s=stats();S.goal={pop:s.pop,gl:s.gl}}}]})}
 }
 function gameOver(t,b){S.over=true;stopAuto();const s=stats();
- showModal({kind:'Game over',title:t,body:`${b} You served ${Math.floor(S.month/12)} years and ${S.month%12} months, with ${num(s.pop)} residents.`,choices:[{t:'Start a new city',f:newGame}]})}
+ showModal({kind:'Game over',title:t,body:`${b} You served ${Math.floor(S.month/12)} years and ${S.month%12} months, with ${num(s.pop)} residents.`,choices:[{t:'See how it went',s:'Your decisions and what came of them',f:()=>openSummary(true)},{t:'Start a new city',f:newGame}]})}
 
 /* ---------- events & disasters ---------- */
 const ev=[
@@ -435,6 +443,7 @@ function storm(name,s){
    else if(c.t==='road'&&rnd()<s*.35){c.dmg=1;rd++}
   }else if(bld&&rnd()<s*.012){c.dmg=1;hit++}
  });
+ S.storms=(S.storms||0)+1;S.dmgTotal=(S.dmgTotal||0)+hit;
  if(!hit&&!rd){toast(`${name} passed with no real damage. Your seawalls held.`,'good');return}
  const full=Math.round((hit*180e3+rd*60e3)*(.8+s*.4));
  if(!SIM)stopAuto();
@@ -495,6 +504,7 @@ function apply(i){
  let spent=0,done=0,why='';
  for(const j of tiles){const res=act(j);if(res.ok){spent+=res.cost;done++}else why=why||res.why}
  sel=i;
+ if(done){const nm=G[i].name;logD({type:'act',tool,n:done,cost:spent,place:nm&&!/St$|Ave$|Route|I-95/.test(nm)?nm:''})}
  if(done)toast(`${TOOLS.find(t=>t.id===tool).label}: ${done} block${done>1?'s':''} · ${money(spent)}`);else if(why)toast(why,'bad');
  save();refresh();
 }
@@ -523,7 +533,7 @@ function act(i){
   c.lvl=old==='resL'&&tool==='resH'?Math.min(occ,1):0;c.t=tool;c.dmg=0;
  });
 }
-function pay(cost,f){if(S.cash-cost<-15e6)return{why:'The city is out of money.'};S.cash-=cost;f();return{ok:1,cost}}
+function pay(cost,f){if(S.cash-cost<-15e6)return{why:'The city is out of money.'};S.cash-=cost;if(!SIM)S.spentTotal=(S.spentTotal||0)+cost;f();return{ok:1,cost}}
 
 /* ---------- drawing ---------- */
 function resize(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);dirty=true}
@@ -585,7 +595,7 @@ function renderSheet(){sheetMode='hall';
  const s=stats(),bar=(v,c)=>`<div class="meter"><div style="width:${clamp(v,0,100)}%;background:${c}"></div></div>`;
  const dBar=(l,v)=>`<div class="row"><span>${l}</span><span>${v>.15?'High':v>-.1?'Steady':'Weak'}</span></div><div class="meter"><div style="width:${(v+1)*50}%;background:${v>.15?'#2f8f5b':v>-.1?'#c9a227':'#e4572e'}"></div></div>`;
  const months=24-((S.month+2)%24),goals=[[`Grow to ${num(S.goal.pop+1000)} residents`,s.pop>=S.goal.pop+1000],['Grow the grand list 5%',s.gl>=S.goal.gl*1.05],['Run a budget surplus',s.net>0],['Approval at 50% or higher',S.app>=50]];
- $('sheet').innerHTML=`<h2>City Hall</h2><div class="note">Next election in ${months} month${months>1?'s':''}. Need 45% approval.</div>
+ $('sheet').innerHTML=`<h2>City Hall</h2><div class="done" style="margin:8px 0 6px"><button class="btn" id="rev">Progress report</button><button class="btn" id="endg">End game</button></div><div class="note">Next election in ${months} month${months>1?'s':''}. Need 45% approval.</div>
  <h3>Goals this term</h3>${goals.map(([t,ok])=>`<div class="goal"><i class="${ok?'ok':''}"></i>${t}</div>`).join('')}
  <h3>Property tax rate: <span id="mv">${S.mill.toFixed(1)}</span> mills</h3>
  <input type="range" id="mill" min="25" max="50" step=".5" value="${S.mill}" aria-label="Mill rate">
@@ -605,8 +615,9 @@ function renderSheet(){sheetMode='hall';
  <div class="row"><span>Damaged blocks</span><span>${s.dmg}</span></div>
  <p class="note">The map is a simplified version of New London. Street layout, landmarks and the dollar figures are approximate and tuned for play, not official data.</p>
  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="close">Close</button><button class="btn" id="reset">New city</button></div>`;
+ $('rev').onclick=()=>openSummary(false);$('endg').onclick=()=>openSummary(true);
  $('mill').oninput=e=>{S.mill=+e.target.value;$('mv').textContent=S.mill.toFixed(1);const t=stats();$('sNet').textContent=(t.net>=0?'+':'')+money(t.net);$('sNet').className=t.net<0?'neg':''};
- $('mill').onchange=()=>{save();refresh()};
+ $('mill').onchange=()=>{migrate();if(S.mill!==S.millLogged){const cur=S.mill;S.mill=S.millLogged;const sn=snapLite();S.mill=cur;logD({type:'tax',from:S.millLogged,to:S.mill,snap:sn});S.millLogged=S.mill}save();refresh()};
  $('close').onclick=()=>$('sheet').classList.remove('open');
  $('reset').onclick=()=>{$('sheet').classList.remove('open');showModal({kind:'New city',title:'Start over?',body:'This replaces your current game.',choices:[{t:'Yes, start a new city',f:newGame},{t:'Cancel',f:()=>{}}]})};
 }
@@ -614,7 +625,7 @@ let queue=[];
 function showModal(m){if(SIM)return;if($('modal').classList.contains('open')){queue.push(m);return}
  $('mcard').innerHTML=`<div class="kind">${esc(m.kind)}</div><h2>${esc(m.title)}</h2><p>${esc(m.body)}</p>${m.choices.map((c,i)=>`<button class="choice" data-i="${i}">${esc(c.t)}${c.s?`<small>${esc(c.s)}</small>`:''}</button>`).join('')}`;
  $('modal').classList.add('open');
- $('mcard').querySelectorAll('.choice').forEach(b=>b.onclick=()=>{$('modal').classList.remove('open');m.choices[+b.dataset.i].f();save();refresh();if(queue.length)showModal(queue.shift())});
+ $('mcard').querySelectorAll('.choice').forEach(b=>b.onclick=()=>{$('modal').classList.remove('open');const ch=m.choices[+b.dataset.i];if(!/^(Welcome|Election day|Game over|New city)/.test(m.kind))logD({type:'choice',kind:m.kind,title:m.title,choice:ch.t.replace(/ · .*$/,'')});ch.f();save();refresh();if(queue.length)showModal(queue.shift())});
 }
 function toast(t,k=''){if(SIM)return;const d=document.createElement('div');d.className='t '+k;d.textContent=t;$('toast').appendChild(d);setTimeout(()=>d.remove(),4300)}
 function stopAuto(){clearInterval(autoT);autoT=null;$('auto').textContent='Auto ▶';$('auto').classList.remove('on')}
@@ -685,14 +696,14 @@ function runPlan(sc,picks){
  o.start={...runs[0].start,spent:0,damaged:0,lost:0,broke:0};return o;
 }
 const GN={home:'Homeowners',rent:'Renters',biz:'Business owners',env:'Environmental groups'};
-function judge(p,b,vs){
+function judge(p,b,vs,after='after 5 years'){
  const pro=[],con=[],add=(arr,w,t)=>arr.push([w,t]);
  const dp=p.pop-b.pop;if(dp>200)add(pro,dp/100,`${num(dp)} more residents ${vs}`);else if(dp<-200)add(con,-dp/100,`${num(-dp)} fewer residents ${vs}`);
  const dh=p.homes-b.homes;if(dh>80)add(pro,dh/50,`${num(dh)} more homes, easing the housing crunch`);else if(dh<-80)add(con,-dh/50,`${num(-dh)} fewer homes ${vs}`);
  const dj=p.jobs-b.jobs;if(dj>150)add(pro,dj/120,`${num(dj)} more jobs in the city`);else if(dj<-150)add(con,-dj/120,`${num(-dj)} fewer jobs ${vs}`);
  const dg=(p.gl-b.gl)/b.gl*100;if(dg>1)add(pro,dg*2,`Grand list grows ${dg.toFixed(1)}% more, a stronger tax base`);else if(dg<-1)add(con,-dg*2,`Grand list is ${(-dg).toFixed(1)}% smaller ${vs}`);
  const dn=p.net-b.net;if(dn>4e5)add(pro,dn/2e5,`Yearly budget is ${money(dn)} stronger`);else if(dn<-4e5)add(con,-dn/2e5,`Yearly budget is ${money(-dn)} weaker`);
- const dc=p.cash-b.cash;if(dc>1e6)add(pro,dc/1e6,`${money(dc)} more in reserve after 5 years`);else if(dc<-1e6)add(con,dc/-1e6,`${money(-dc)} less in reserve after 5 years`);
+ const dc=p.cash-b.cash;if(dc>1e6)add(pro,dc/1e6,`${money(dc)} more in reserve ${after}`);else if(dc<-1e6)add(con,dc/-1e6,`${money(-dc)} less in reserve ${after}`);
  if(p.spent>5e5)add(con,p.spent/1.5e6,`Costs ${money(p.spent)} up front`);
  const da=p.app-b.app;if(da>1.5)add(pro,da*1.5,`Overall approval is ${Math.round(da)} points higher`);else if(da<-1.5)add(con,-da*1.5,`Overall approval is ${Math.round(-da)} points lower`);
  for(const k in GN){const g=p.grp[k]-b.grp[k];if(g>4)add(pro,g/2,`${GN[k]} are happier (+${Math.round(g)} points)`);else if(g<-4)add(con,-g/2,`${GN[k]} push back (−${Math.round(-g)} points)`)}
@@ -711,12 +722,12 @@ function simulatePlan(sc,picks){
  return{plan,base,cmp,isBase,label,...judge(plan,cmp,isBase?'than today':'than doing nothing')};
 }
 function apprChart(a,b){
- const X=i=>34+i*(296/59),Y=v=>12+(75-clamp(v,30,75))/45*96,pts=s=>s.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+ const N=Math.max(2,a.length),X=i=>34+i*(296/(N-1)),Y=v=>12+(75-clamp(v,30,75))/45*96,pts=s=>s.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
  return`<svg viewBox="0 0 340 150" role="img" aria-label="Approval over five years"><g font-size="10" fill="var(--muted)" text-anchor="end">${[40,50,60,70].map(v=>`<text x="28" y="${Y(v)+3}">${v}%</text><line x1="34" x2="330" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>`).join('')}</g>
  <line x1="34" x2="330" y1="${Y(45)}" y2="${Y(45)}" stroke="var(--coral)" stroke-dasharray="3 3"/><text x="330" y="${Y(45)-4}" font-size="10" fill="var(--coral)" text-anchor="end">45% needed to win</text>
- ${[21,45].map(i=>`<line x1="${X(i)}" x2="${X(i)}" y1="12" y2="108" stroke="var(--muted)" stroke-dasharray="2 3"/><text x="${X(i)}" y="9" font-size="10" fill="var(--muted)" text-anchor="middle">Election</text>`).join('')}
+ ${a.map((_,i)=>i).filter(i=>(i+1)%24===22).map(i=>`<line x1="${X(i)}" x2="${X(i)}" y1="12" y2="108" stroke="var(--muted)" stroke-dasharray="2 3"/><text x="${X(i)}" y="9" font-size="10" fill="var(--muted)" text-anchor="middle">Election</text>`).join('')}
  ${b?`<polyline points="${pts(b)}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>`:''}<polyline points="${pts(a)}" fill="none" stroke="#1f73ae" stroke-width="2.5"/>
- <g font-size="10.5"><text x="34" y="128" fill="var(--muted)">Year 1</text><text x="330" y="128" fill="var(--muted)" text-anchor="end">Year 5</text>
+ <g font-size="10.5"><text x="34" y="128" fill="var(--muted)">Year 1</text><text x="330" y="128" fill="var(--muted)" text-anchor="end">Year ${Math.max(1,Math.ceil(N/12))}</text>
  <line x1="34" x2="52" y1="144" y2="144" stroke="#1f73ae" stroke-width="2.5"/><text x="56" y="147" fill="var(--ink)">This plan</text>${b?`<line x1="120" x2="138" y1="144" y2="144" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="142" y="147" fill="var(--ink)">Doing nothing</text>`:''}</g></svg>`;
 }
 function resultHTML(sc){
@@ -753,6 +764,66 @@ function renderScen(){
  $('close').onclick=()=>$('sheet').classList.remove('open');
 }
 
+/* ---------- decision log & progress report ---------- */
+const mdate=m=>`${MON[m%12]} ${2027+Math.floor(m/12)}`;
+function snapLite(){const s=stats();return{m:S.month,pop:s.pop,homes:s.units*S.k.pop/2.3,jobs:s.jobs,gl:s.gl,net:s.net,cash:S.cash,app:S.app,grp:{...S.grp}}}
+function migrate(){S.dec=S.dec||[];S.hist=S.hist||[];if(!S.start)S.start=S.hist[0]||snapLite();if(S.millLogged==null)S.millLogged=S.mill}
+function logD(e){
+ if(SIM)return;migrate();e.m=S.month;const L=S.dec,last=L[L.length-1];
+ if(e.type==='act'&&last&&last.type==='act'&&last.tool===e.tool&&last.m===e.m&&last.place===e.place){last.n+=e.n;last.cost+=e.cost;return}
+ if(e.type==='tax'&&last&&last.type==='tax'&&last.m===e.m){last.to=e.to;if(last.from===last.to)L.pop();return}
+ e.snap=e.snap||snapLite();L.push(e);
+}
+const ACT={resL:['Zoned','for homes'],resH:['Zoned','for apartments'],com:['Zoned','for business'],ind:['Zoned','for industry'],park:['Built','as parks'],road:['Built','road segments'],wall:['Built','seawall segments'],repair:['Repaired','damaged blocks'],doze:['Cleared','blocks']};
+const CAT={resL:'Zoning',resH:'Zoning',com:'Zoning',ind:'Zoning',park:'Building',road:'Building',wall:'Resilience',repair:'Resilience',doze:'Building'};
+function decText(e){
+ if(e.type==='act'){const[a,b]=ACT[e.tool],nb=e.n===1?'1 block':`${e.n} blocks`;
+  const what=['road','wall'].includes(e.tool)?`${a} ${e.n} ${b.replace(/s$/,e.n===1?'':'s')}`:e.tool==='park'?`${a} ${e.n===1?'a park':e.n+' parks'}`:e.tool==='repair'||e.tool==='doze'?`${a} ${nb}`:`${a} ${nb} ${b}`;
+  return{cat:CAT[e.tool],t:what+(e.place?` near ${e.place}`:''),cost:e.cost}}
+ if(e.type==='tax')return{cat:'Budget',t:`${e.to>e.from?'Raised':'Cut'} the tax rate from ${e.from.toFixed(1)} to ${e.to.toFixed(1)} mills`};
+ if(e.type==='election')return{cat:'Election',t:e.won?`Re-elected with ${e.pct}% approval`:`Voted out with ${e.pct}% approval`};
+ return{cat:e.kind,t:`${e.title}: ${e.choice}`};
+}
+function outcome(e){
+ if(e.type==='election')return'';
+ const H=S.hist||[],later=H.find(h=>h.m>=e.m+6)||H[H.length-1];
+ if(!later||later.m<=e.m)return'Too soon to tell.';
+ const span=later.m-e.m,b=e.snap,dp=later.pop-b.pop,da=later.app-b.app,dn=later.net-b.net;
+ const f=(v,txt)=>`<span class="${v>0?'up':v<0?'dn':''}">${txt}</span>`;
+ return`Next ${span} month${span>1?'s':''}: residents ${f(dp,(dp>=0?'+':'−')+num(Math.abs(dp)))} · approval ${f(da,(da>=0?'+':'−')+Math.abs(Math.round(da))+(Math.abs(Math.round(da))===1?' pt':' pts'))} · budget ${f(dn,(dn>=0?'+':'−')+money(Math.abs(dn))+'/yr')}`;
+}
+function openSummary(final){
+ migrate();stopAuto();sheetMode='sum';
+ const now={...snapLite(),spent:0,damaged:S.dmgTotal||0,lost:0,broke:0},st={...S.start,spent:0,damaged:0,lost:0,broke:0};
+ const J=judge(now,st,'than when you started','than when you started'),months=S.month;
+ const elec=(S.dec||[]).filter(e=>e.type==='election'),won=elec.filter(e=>e.won).length;
+ const rows=[['Residents',st.pop,now.pop,num,1],['Homes',st.homes,now.homes,num,1],['Jobs',st.jobs,now.jobs,num,1],['Grand list',st.gl,now.gl,money,1],['Yearly budget',st.net,now.net,money,1],['Cash on hand',st.cash,now.cash,money,1],['Approval',st.app,now.app,v=>Math.round(v)+'%',1]]
+  .concat(Object.keys(GN).map(k=>[GN[k],st.grp[k],now.grp[k],v=>Math.round(v)+'%',1]));
+ const chg=(a,b,f)=>{const d=b-a,pct=f(1)==='1%';const small=pct?Math.abs(Math.round(d))<1:f===money?Math.abs(d)<5e4:Math.abs(d)<.5;if(small)return'<span class="note">no change</span>';
+  return`<span class="${d>0?'up':'dn'}">${d>0?'+':'−'}${pct?Math.abs(Math.round(d))+' pts':f(Math.abs(d))}</span>`};
+ const head=months<1?'Your term has just started. Make a few moves, then check back.':`New London has ${num(now.pop)} residents (${now.pop>=st.pop?'+':'−'}${num(Math.abs(now.pop-st.pop))}), a budget ${now.net>=0?'surplus':'deficit'} of ${money(Math.abs(now.net))} a year, and ${Math.round(now.app)}% approval.`;
+ const D=S.dec||[],shown=D.slice(-40);
+ const series=(S.hist||[]).map(h=>h.app);
+ $('sheet').innerHTML=`<h2>${final?'Final report':'Progress report'}</h2>
+ <div class="note">${months} month${months===1?'':'s'} in office · ${mdate(0)} to ${mdate(months)}${elec.length?` · ${won} of ${elec.length} election${elec.length>1?'s':''} won`:''}</div>
+ <div class="head">${esc(head)}</div>
+ ${months?`<div class="pc"><div><h4 class="up">What went well</h4><ul>${J.pros.length?J.pros.map(x=>`<li>${esc(x)}</li>`).join(''):'<li>No big gains yet.</li>'}</ul></div><div><h4 class="dn">What went badly</h4><ul>${J.cons.length?J.cons.map(x=>`<li>${esc(x)}</li>`).join(''):'<li>No big setbacks.</li>'}</ul></div></div>`:''}
+ <h3>Then and now</h3><table class="mt"><tr><th></th><th>Start</th><th>Now</th><th>Change</th></tr>${rows.map(([l,a,b,f])=>`<tr><td>${l}</td><td>${f(a)}</td><td>${f(b)}</td><td>${chg(a,b,f)}</td></tr>`).join('')}</table>
+ <p class="note">Spent ${money(S.spentTotal||0)} on projects · ${S.storms||0} storm${S.storms===1?'':'s'} · ${num(S.dmgTotal||0)} blocks damaged</p>
+ ${series.length>2?`<h3>Approval over time</h3><div class="chart">${apprChart(series,null)}</div>`:''}
+ <h3>Your decisions</h3>${D.length?`${D.length>shown.length?`<p class="note">Showing your last ${shown.length} of ${D.length} decisions.</p>`:''}${shown.map(e=>{const d=decText(e),o=outcome(e);return`<div class="dec"><div class="when">${mdate(e.m)} · ${esc(d.cat)}</div><b>${esc(d.t)}</b>${d.cost?` <span class="note">· ${money(d.cost)}</span>`:''}${o?`<div class="out">${o}</div>`:''}</div>`}).join('')}`:'<p class="note">No decisions yet. Zone some blocks, change the tax rate, or respond to an event, and they will show up here.</p>'}
+ <p class="note">Outcomes show how the whole city changed in the 6 months after each decision, so other events in that time play a part too.</p>
+ <div class="done"><button class="btn" id="copySum">Copy summary</button>${final?`<button class="btn go" id="newC">Start a new city</button>${S.over?'':'<button class="btn" id="keep">Keep playing</button>'}`:'<button class="btn go" id="keep">Keep playing</button>'}</div>`;
+ $('sheet').classList.add('open');$('sheet').scrollTop=0;
+ if($('keep'))$('keep').onclick=()=>$('sheet').classList.remove('open');
+ if($('newC'))$('newC').onclick=()=>{$('sheet').classList.remove('open');newGame()};
+ $('copySum').onclick=()=>{const txt=[`Harbor Planner: New London, ${final?'final':'progress'} report`,`${months} months in office (${mdate(0)} to ${mdate(months)})`,head,'',
+  'What went well:',...(J.pros.length?J.pros:['No big gains yet.']).map(x=>'- '+x),'What went badly:',...(J.cons.length?J.cons:['No big setbacks.']).map(x=>'- '+x),'','Decisions:',
+  ...D.map(e=>{const d=decText(e);return`- ${mdate(e.m)}: ${d.t}${d.cost?` (${money(d.cost)})`:''}`})].join('\n');
+  const done=()=>{$('copySum').textContent='Copied'};
+  try{navigator.clipboard.writeText(txt).then(done,()=>{$('copySum').textContent='Copy not allowed here'})}catch(e){$('copySum').textContent='Copy not allowed here'}};
+}
+
 /* ---------- input ---------- */
 const pts=new Map();let drag=null,pinch=null,moved=false;
 const zoomAt=(f,sx,sy)=>{const ns=clamp(cam.s*f,6,48),wx=cam.x+sx/cam.s,wy=cam.y+sy/cam.s;cam.s=ns;cam.x=wx-sx/ns;cam.y=wy-sy/ns;dirty=true};
@@ -786,7 +857,7 @@ addEventListener('resize',resize);
 document.addEventListener('keydown',e=>{if(e.key===' '&&!$('modal').classList.contains('open')){e.preventDefault();step()}});
 
 renderTools();resize();
-if(!load())newGame();else refresh();
+if(!load())newGame();else{migrate();refresh()}
 {const r=cv.getBoundingClientRect();cam.s=clamp(r.width/26,14,26);cam.x=44-r.width/cam.s/2;cam.y=21-r.height/cam.s/2;dirty=true}
 loop();
 window.__game={step,stats:()=>stats(),S:()=>S,G:()=>G,apply,setTool:t=>{tool=t}};
