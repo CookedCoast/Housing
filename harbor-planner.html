@@ -51,6 +51,24 @@ header h1 small{display:block;font-weight:500;font-size:11px;color:var(--glass)}
 button:focus-visible{outline:3px solid var(--glass);outline-offset:2px}
 #sheet{position:fixed;inset:auto 0 0 0;max-height:82%;overflow:auto;background:var(--card);border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.35);padding:14px 16px 20px;transform:translateY(105%);transition:transform .25s;z-index:5}
 #sheet.open{transform:none}
+.sc{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:12px;padding:12px 14px;margin-top:8px;font:600 15px "Golos Text",sans-serif;min-height:44px}
+.sc small,.opt small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px}
+.opts{display:grid;gap:6px}
+.opt{text-align:left;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 12px;font:600 14px "Golos Text",sans-serif;min-height:44px}
+.opt.on{border-color:var(--coral);background:var(--soft)}
+.mt{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px;font-variant-numeric:tabular-nums}
+.mt td,.mt th{padding:6px 4px;border-bottom:1px dashed var(--line);text-align:right;white-space:nowrap}
+.mt td:first-child,.mt th:first-child{text-align:left;white-space:normal}
+.mt th{font-size:12px;color:var(--muted);font-weight:600}
+.up{color:var(--good)}.dn{color:var(--coral)}
+.pc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media(max-width:560px){.pc{grid-template-columns:1fr}}
+.pc>div{border-radius:10px;padding:10px 12px;background:var(--soft)}
+.pc h4{margin:0 0 6px;font-size:15px}
+.pc ul{margin:0;padding-left:18px;font-size:14px}.pc li{margin:4px 0}
+.head{font-size:17px;font-weight:600;margin:14px 0 2px;line-height:1.3}
+.chart{max-width:520px;margin-top:8px}.chart svg{width:100%;height:auto;display:block}
+#sheet{padding-inline:max(16px,calc(50% - 380px))}
 #sheet h2{margin:0 0 4px;font-size:22px}
 #sheet h3{margin:16px 0 6px;font-size:15px}
 .row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:14px}
@@ -96,6 +114,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--coral)}
 <div id="tools"></div>
 <div id="bar">
   <button class="btn" id="hall">City Hall</button>
+  <button class="btn" id="scen">Scenarios</button>
   <button class="btn" id="auto">Auto ▶</button>
   <button class="btn go" id="next">Next month</button>
 </div>
@@ -125,7 +144,8 @@ const $=id=>document.getElementById(id);
 const cv=$('map'),ctx=cv.getContext('2d');
 let S,G,tool='inspect',brush=1,showFlood=false,sel=-1,autoT=null,dirty=true;
 const cam={x:30,y:12,s:22};
-const rnd=Math.random,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let rnd=Math.random,SIM=null,sheetMode='hall';const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const seeded=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const idx=(x,y)=>y*W+x,inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
 const money=v=>{const a=Math.abs(v),s=v<0?'−$':'$';return a>=1e9?s+(a/1e9).toFixed(2)+'B':a>=1e6?s+(a/1e6).toFixed(1)+'M':a>=1e3?s+Math.round(a/1e3)+'k':s+Math.round(a)};
 const num=v=>Math.round(v).toLocaleString('en-US');
@@ -209,7 +229,7 @@ function stats(){
  const r=raw(),K=S.k;
  const pop=r.units*K.pop*S.occ,jobs=r.jobs*K.jobs,gl=r.val*K.gl,workers=pop*.48;
  const tax=gl*S.mill/1000,aid=38e6+(S.aidBonus||0);
- const exp=S.base?S.base.pop*K.svc+(pop-S.base.pop)*K.svc*.6+r.roads*9e3+4e6+r.dmg*40e3:pop*K.svc+r.roads*9e3+4e6;
+ const exp=S.base?(S.base.pop*K.svc+(pop-S.base.pop)*K.svc*.6)*(S.svcAdj||1)+r.roads*9e3+4e6+r.dmg*40e3:pop*K.svc+r.roads*9e3+4e6;
  const boost=k=>S.boosts.reduce((a,b)=>a+(b.k===k?b.v:0),0);
  const dm=(K.mill0-S.mill)*.045;
  const resD=clamp((jobs/workers-1.08)*4+.25+dm+(S.app-50)/160+boost('res'),-1,1);
@@ -227,13 +247,14 @@ function calibrate(){
 
 /* ---------- new game / save ---------- */
 function newGame(){
- G=genMap();S={month:0,cash:8e6,mill:38,app:56,grp:{home:57,rent:55,biz:56,env:54},mood:{home:0,rent:0,biz:0,env:0},boosts:[],repair:.03,fema:null,term:1,freeWalls:0,once:{},over:false,log:[]};
+ G=genMap();S=fresh();
  calibrate();sel=-1;save();refresh();
  setTimeout(()=>showModal({kind:'Welcome, Planning Director',title:'New London needs a plan',
   body:'You run planning for a harbor city of about 27,000. Zone homes and businesses, keep the budget out of the red, and get through storms on the Thames and the Sound. An election comes every two years: keep approval at 45% or higher to stay in office.',
   choices:[{t:'Start planning',s:'Tip: tap Inspect, then any block. Drag to pan, pinch or use + to zoom.',f:()=>{}}]}),50);
 }
-function save(){try{localStorage.setItem('nlp1',JSON.stringify({S,G}))}catch(e){}}
+const fresh=()=>({month:0,cash:8e6,mill:38,app:56,grp:{home:57,rent:55,biz:56,env:54},mood:{home:0,rent:0,biz:0,env:0},boosts:[],repair:.03,fema:null,term:1,freeWalls:0,once:{},over:false,log:[],svcAdj:1});
+function save(){if(SIM)return;try{localStorage.setItem('nlp1',JSON.stringify({S,G}))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem('nlp1'));if(d&&d.G&&d.G.length===W*H&&d.S.goal){S=d.S;G=d.G;return true}}catch(e){}return false}
 
 /* ---------- moods & approval ---------- */
@@ -241,6 +262,7 @@ const mood=(o)=>{for(const k in o)S.mood[k]=clamp(S.mood[k]+o[k],-30,30)};
 function updateApproval(s){
  const dm=S.mill-S.k.mill0,dp=s.parks-S.base.parks,hg=(s.units-S.base.units)/S.base.units;
  const tgt={home:58-dm*4+dp*.5-s.dmg*.25,rent:58-Math.max(0,s.resD)*28+hg*60-dm*1.5-s.dmg*.2,biz:55-dm*4+s.comD*8+s.indD*4-s.dmg*.2+(s.net<0?-4:0),env:52+dp*1.1+s.walls*.4-(s.indWater-S.base.indWater)*1.5-s.dmg*.15};
+ const cut=(1-(S.svcAdj||1))*100;tgt.home-=cut*1.2;tgt.rent-=cut*1.5;tgt.biz-=cut*.4;
  for(const k in tgt){S.grp[k]=clamp(S.grp[k]+(clamp(tgt[k]+S.mood[k],0,100)-S.grp[k])*.25,0,100);S.mood[k]*=.93}
  S.app=S.grp.home*.35+S.grp.rent*.25+S.grp.biz*.2+S.grp.env*.2;
 }
@@ -248,6 +270,15 @@ function updateApproval(s){
 /* ---------- monthly turn ---------- */
 function step(){
  if(S.over||$('modal').classList.contains('open'))return;
+ advance();
+ const m=S.month%12;
+ if(m===6)toast(`Budget season: the city is running ${money(stats().net)} a year at ${S.mill.toFixed(1)} mills`);
+ if(S.cash<-15e6){gameOver('The state stepped in','The city ran out of money, and a state oversight board took control of the budget. Spending more than you collect only works for so long.');}
+ else if(S.month%24===22){election()}
+ else rollEvent(m);
+ save();refresh();
+}
+function advance(){
  const s=stats();
  S.cash+=s.net/12;
  // growth & decline
@@ -265,12 +296,6 @@ function step(){
  if(S.fema&&--S.fema.m<=0){if(S.fema.amt>0){S.cash+=S.fema.amt;toast(`FEMA reimbursement arrived: ${money(S.fema.amt)}`,'good')}else toast('FEMA denied the reimbursement claim','bad');S.fema=null}
  if(S.repair>.03&&!G.some(c=>c.dmg))S.repair=.03;
  S.month++;
- const m=S.month%12;
- if(m===6)toast(`Budget season: the city is running ${money(stats().net)} a year at ${S.mill.toFixed(1)} mills`);
- if(S.cash<-15e6){gameOver('The state stepped in','The city ran out of money, and a state oversight board took control of the budget. Spending more than you collect only works for so long.');}
- else if(S.month%24===22){election()}
- else rollEvent(m);
- save();refresh();
 }
 function election(){
  const a=Math.round(S.app);
@@ -306,12 +331,14 @@ function storm(name,s){
  });
  if(!hit&&!rd){toast(`${name} passed with no real damage. Your seawalls held.`,'good');return}
  const full=Math.round((hit*180e3+rd*60e3)*(.8+s*.4));
- stopAuto();
- showModal({kind:'Disaster',title:`${name} hits New London`,body:`${hit} blocks are damaged and ${rd} street segments flooded. Damaged blocks pay little tax and house no one until repaired. How does the city respond?`,
+ if(!SIM)stopAuto();
+ const card={kind:'Disaster',title:`${name} hits New London`,body:`${hit} blocks are damaged and ${rd} street segments flooded. Damaged blocks pay little tax and house no one until repaired. How does the city respond?`,
   choices:[
    {t:`Full emergency response · ${money(full)}`,s:'Crews repair everything now. Residents notice.',f:()=>{S.cash-=full;G.forEach(c=>c.dmg=0);mood({home:5,rent:5,biz:4,env:1})}},
    {t:`Apply for FEMA and state aid · ${money(full*.25)} now`,s:'Repairs move faster. Reimbursement may come in about 6 months.',f:()=>{S.cash-=full*.25;S.repair=.14;S.fema={m:6,amt:rnd()<.65?full*.55:0};mood({home:-1,rent:-1,biz:-1})}},
-   {t:'Minimal response · free',s:'Owners fix things on their own, slowly. People will remember.',f:()=>{S.repair=.03;mood({home:-7,rent:-9,biz:-6,env:-2})}}]});
+   {t:'Minimal response · free',s:'Owners fix things on their own, slowly. People will remember.',f:()=>{S.repair=.03;mood({home:-7,rent:-9,biz:-6,env:-2})}}]};
+ if(SIM){SIM.damaged+=hit;card.choices[SIM.respond].f();return}
+ showModal(card);
  if(s>=.7&&!S.once.walltip){S.once.walltip=1;setTimeout(()=>toast('Tip: Seawalls protect flood-zone blocks within 3 tiles. Tap ≈ to see flood zones.'),400)}
 }
 function heat(){stopAuto();showModal({kind:'Weather',title:'Heat wave',body:'A week of temperatures in the 90s. Older residents and renters without air conditioning are at risk.',
@@ -368,7 +395,7 @@ function apply(i){
 function act(i){
  const c=G[i],old=c.t,occ=c.lvl;
  const fixed=['water','oob','hwy','bridge','rail'];
- if(fixed.includes(c.t))return{why:"You can't build there."};
+ if(fixed.includes(c.t)&&!(tool==='wall'&&c.t==='rail'))return{why:"You can't build there."};
  if(tool==='repair'){if(!c.dmg)return{why:'Nothing to repair here.'};return pay(25e4,()=>{c.dmg=0;mood({home:.3})})}
  if(tool==='wall'){if(c.wall)return{why:'Already has a seawall.'};if(!touchesWater(i))return{why:'Seawalls go on blocks that touch the water.'};
   if(S.freeWalls>0){S.freeWalls--;c.wall=1;mood({env:.3,home:.5});return{ok:1,cost:0}}return pay(15e5,()=>{c.wall=1;mood({env:.3,home:.5})})}
@@ -443,12 +470,12 @@ function refresh(){
   if(c.t==='com'||c.t==='ind')d=`about ${num((c.t==='com'?24:30)*c.lvl*S.k.jobs*(c.dmg?.25:1))} jobs`;
   $('info').innerHTML=`<b>${esc(c.name&&c.t!=='road'?c.name+' · ':'')}${NAMES[c.t]}${lvlTxt}</b><br>${d?d+'<br>':''}${c.flood?(protectedBy(sel)?'Flood zone, protected by a seawall':'Flood zone, unprotected'):'Outside the flood zone'}${c.dmg?'<br><span style="color:#e4572e">Damaged: use Repair</span>':''}`;
  }else $('info').innerHTML=`<b>${TOOLS.find(t=>t.id===tool).label}</b><br>${hint()}`;
- if($('sheet').classList.contains('open'))renderSheet();
+ if(sheetMode==='hall'&&$('sheet').classList.contains('open'))renderSheet();
 }
 const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 function hint(){return{inspect:'Tap a block to see what is there.',resL:'Single-family homes. Low impact, modest tax.',resH:'Apartments add lots of housing and tax base. Neighbors may object.',com:'Shops and offices. Strong tax base and jobs.',ind:'Jobs and port activity. Keep it out of flood zones.',park:'Raises nearby land value. Environmentalists and homeowners like parks.',road:'New blocks need street access to develop.',wall:`Protects flood-zone blocks within 3 tiles.${S.freeWalls?` ${S.freeWalls} free from your grant.`:''}`,repair:'Fix a storm-damaged block.',doze:'Clear a block. Removing homes upsets people.'}[tool]}
 function renderTools(){$('tools').innerHTML=TOOLS.map(t=>`<button class="tool${t.id===tool?' on':''}" data-t="${t.id}"><i style="background:${t.c};${t.id==='inspect'?'border:1px solid #999':''}"></i>${t.label}<small>${t.sub}</small></button>`).join('')}
-function renderSheet(){
+function renderSheet(){sheetMode='hall';
  const s=stats(),bar=(v,c)=>`<div class="meter"><div style="width:${clamp(v,0,100)}%;background:${c}"></div></div>`;
  const dBar=(l,v)=>`<div class="row"><span>${l}</span><span>${v>.15?'High':v>-.1?'Steady':'Weak'}</span></div><div class="meter"><div style="width:${(v+1)*50}%;background:${v>.15?'#2f8f5b':v>-.1?'#c9a227':'#e4572e'}"></div></div>`;
  const months=24-((S.month+2)%24),goals=[[`Grow to ${num(S.goal.pop+1000)} residents`,s.pop>=S.goal.pop+1000],['Grow the grand list 5%',s.gl>=S.goal.gl*1.05],['Run a budget surplus',s.net>0],['Approval at 50% or higher',S.app>=50]];
@@ -478,13 +505,147 @@ function renderSheet(){
  $('reset').onclick=()=>{$('sheet').classList.remove('open');showModal({kind:'New city',title:'Start over?',body:'This replaces your current game.',choices:[{t:'Yes, start a new city',f:newGame},{t:'Cancel',f:()=>{}}]})};
 }
 let queue=[];
-function showModal(m){if($('modal').classList.contains('open')){queue.push(m);return}
+function showModal(m){if(SIM)return;if($('modal').classList.contains('open')){queue.push(m);return}
  $('mcard').innerHTML=`<div class="kind">${esc(m.kind)}</div><h2>${esc(m.title)}</h2><p>${esc(m.body)}</p>${m.choices.map((c,i)=>`<button class="choice" data-i="${i}">${esc(c.t)}${c.s?`<small>${esc(c.s)}</small>`:''}</button>`).join('')}`;
  $('modal').classList.add('open');
  $('mcard').querySelectorAll('.choice').forEach(b=>b.onclick=()=>{$('modal').classList.remove('open');m.choices[+b.dataset.i].f();save();refresh();if(queue.length)showModal(queue.shift())});
 }
-function toast(t,k=''){const d=document.createElement('div');d.className='t '+k;d.textContent=t;$('toast').appendChild(d);setTimeout(()=>d.remove(),4300)}
+function toast(t,k=''){if(SIM)return;const d=document.createElement('div');d.className='t '+k;d.textContent=t;$('toast').appendChild(d);setTimeout(()=>d.remove(),4300)}
 function stopAuto(){clearInterval(autoT);autoT=null;$('auto').textContent='Auto ▶';$('auto').classList.remove('on')}
+
+/* ---------- scenarios: run a plan for 5 years in the background ---------- */
+const tilesWhere=f=>{const a=[];G.forEach((c,i)=>{if(f(c,i%W,(i/W)|0,i))a.push(i)});return a};
+function doTool(t,list){const o=tool;tool=t;let n=0;for(const i of list){const r=act(i);if(r.ok){SIM.spent+=r.cost;n++}}tool=o;return n}
+function wallLine(f){const o=tool;tool='wall';for(const i of tilesWhere((c,x,y,i)=>f(c,x,y)&&!['water','oob','hwy','bridge','inst'].includes(c.t)&&touchesWater(i)))if(!protectedBy(i)){const r=act(i);if(r.ok)SIM.spent+=r.cost}tool=o}
+const onStreet=(i,n)=>{const x=i%W,y=(i/W)|0;return[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>inb(x+dx,y+dy)&&G[idx(x+dx,y+dy)].name===n)};
+const FTv=c=>c.name==='Fort Trumbull'&&c.t==='empty';
+const build=(t,lvl,list)=>{doTool(t,list);list.forEach(i=>{if(G[i].t===t)G[i].lvl=lvl})};
+const ftStreet=()=>doTool('road',tilesWhere((c,x)=>FTv(c)&&x===51));
+const SCEN=[
+ {id:'ft',title:'Fort Trumbull: what goes on the peninsula?',brief:'The vacant Fort Trumbull blocks sit on the Thames, inside the flood zone. A hurricane hits in year 3.',note:'Every run applies for FEMA and state aid after the storm.',respond:1,
+  events:{32:()=>storm('Hurricane',1)},
+  groups:[{name:'Use of the vacant land',opts:[
+    {l:'Leave it vacant',f:()=>{}},
+    {l:'Market-rate apartments',s:'A developer builds right away; includes a new street',f:()=>{ftStreet();build('resH',3,tilesWhere(FTv))}},
+    {l:'Mixed-income apartments and a waterfront park',s:'Some units income-restricted; the shoreline becomes a park',f:()=>{ftStreet();doTool('park',tilesWhere((c,x,y,i)=>FTv(c)&&touchesWater(i)).slice(0,2));build('resH',2,tilesWhere(FTv));mood({rent:5,home:-1})}},
+    {l:'Port industry for offshore wind',s:'Staging and manufacturing space next to State Pier',f:()=>{ftStreet();build('ind',2,tilesWhere(FTv));S.boosts.push({k:'ind',v:.25,m:36})}}]},
+   {name:'Flood protection',opts:[{l:'No seawalls',f:()=>{}},{l:'Seawalls around the peninsula',s:'$1.5M per segment',f:()=>wallLine((c,x,y)=>x>=48&&y>=25&&y<=31)}]}]},
+ {id:'eb',title:'Shipyard boom: where do new workers live?',brief:'Electric Boat hires heavily across the river for four years, and housing demand jumps. How does the city respond?',
+  setup:()=>S.boosts.push({k:'res',v:.5,m:48},{k:'ind',v:.3,m:48},{k:'com',v:.15,m:48}),
+  groups:[{name:'Housing policy',opts:[
+    {l:'Keep current zoning',f:()=>{}},
+    {l:'Allow apartments near downtown',s:'Rezones home blocks within walking distance of downtown',f:()=>doTool('resH',tilesWhere((c,x,y)=>c.t==='resL'&&x>=33&&x<=45&&y>=15&&y<=31))},
+    {l:'Speed up permits citywide',s:'Hire permitting staff so projects get approved faster ($1M)',f:()=>{S.cash-=1e6;SIM.spent+=1e6;S.boosts.push({k:'res',v:.2,m:48},{k:'com',v:.1,m:48});mood({biz:3,home:-1})}}]},
+   {name:'Tax rate',opts:[{l:'Keep 38 mills',f:()=>{}},{l:'Cut to 35 mills',f:()=>{S.mill=35}},{l:'Raise to 41 mills',f:()=>{S.mill=41}}]}]},
+ {id:'storm',title:'A rough hurricane season',brief:'A tropical storm in the first August, a hurricane the next September, and a nor’easter in year 4.',
+  events:{7:()=>storm('Tropical storm',.7),20:()=>storm('Hurricane',1),38:()=>storm("Nor'easter",.45)},
+  groups:[{name:'Preparation',opts:[
+    {l:'No new protection',f:()=>{}},
+    {l:'Seawalls downtown and at Fort Trumbull',s:'$1.5M per segment along the Thames waterfront',f:()=>wallLine((c,x,y)=>x>=44&&y>=17&&y<=31)},
+    {l:'Buy out the most flood-prone homes',s:'Turns 12 waterfront home blocks into parkland',f:()=>doTool('park',tilesWhere((c,x,y,i)=>['resL','resH'].includes(c.t)&&c.lvl>0&&c.flood&&near(i,'water',1)).slice(0,12))}]},
+   {name:'Storm response',opts:[{l:'Apply for FEMA and state aid',r:1},{l:'Full emergency response',s:'Repair everything right away',r:0},{l:'Minimal response',s:'Owners repair on their own',r:2}]}]},
+ {id:'budget',title:'Budget crunch: state aid is cut',brief:'The state cuts municipal aid by $7M a year. The city has to close the gap without losing the public.',
+  setup:()=>{S.aidBonus=-7e6},
+  groups:[{name:'Revenue',opts:[
+    {l:'Hold the mill rate at 38',f:()=>{}},
+    {l:'Raise to 42 mills',f:()=>{S.mill=42}},
+    {l:'Grow the tax base',s:'Zones business on vacant lots and along Broad St',f:()=>doTool('com',tilesWhere((c,x,y,i)=>(c.t==='empty'&&!c.name&&nearRoad(i))||(c.t==='resL'&&c.lvl<=1&&onStreet(i,'Broad St'))))}]},
+   {name:'City services',opts:[{l:'Keep services as they are',f:()=>{}},{l:'Trim services 3%',f:()=>{S.svcAdj=.97}},{l:'Trim services 6%',f:()=>{S.svcAdj=.94}}]}]}];
+const BASE={},TRIED={},SEEDS=[11,23,37];
+let scView={id:null,picks:[],result:null};
+function snap(){const s=stats();return{pop:s.pop,homes:s.units*S.k.pop/2.3,jobs:s.jobs,gl:s.gl,net:s.net,cash:S.cash,app:S.app,grp:{...S.grp}}}
+function runOnce(sc,picks,seed){
+ const keep={S,G,rnd,tool};
+ try{
+  rnd=seeded(seed);G=genMap();S=fresh();calibrate();
+  SIM={respond:sc.respond??1,spent:0,damaged:0,elections:[],oversight:0};
+  const start=snap();
+  if(sc.setup)sc.setup();
+  picks.forEach((p,g)=>{const o=sc.groups[g].opts[p];if(o.f)o.f();if(o.r!=null)SIM.respond=o.r});
+  const series=[];
+  for(let m=0;m<60;m++){advance();const e=sc.events&&sc.events[S.month];if(e)e();
+   if(S.month%24===22)SIM.elections.push(S.app);
+   if(S.cash<-15e6&&!SIM.oversight)SIM.oversight=S.month;
+   series.push(S.app)}
+  return{...snap(),start,spent:SIM.spent,damaged:SIM.damaged,lost:SIM.elections.some(a=>a<45),broke:!!SIM.oversight,series};
+ }finally{S=keep.S;G=keep.G;rnd=keep.rnd;tool=keep.tool;SIM=null}
+}
+function runPlan(sc,picks){
+ const runs=SEEDS.map(sd=>runOnce(sc,picks,sd)),n=runs.length,avg=k=>runs.reduce((a,r)=>a+r[k],0)/n;
+ const o={};for(const k of['pop','homes','jobs','gl','net','cash','app','spent','damaged'])o[k]=avg(k);
+ o.grp={};for(const k of['home','rent','biz','env'])o.grp[k]=runs.reduce((a,r)=>a+r.grp[k],0)/n;
+ o.lost=runs.filter(r=>r.lost).length;o.broke=runs.filter(r=>r.broke).length;
+ o.series=runs[0].series.map((_,i)=>runs.reduce((a,r)=>a+r.series[i],0)/n);
+ o.start={...runs[0].start,spent:0,damaged:0,lost:0,broke:0};return o;
+}
+const GN={home:'Homeowners',rent:'Renters',biz:'Business owners',env:'Environmental groups'};
+function judge(p,b,vs){
+ const pro=[],con=[],add=(arr,w,t)=>arr.push([w,t]);
+ const dp=p.pop-b.pop;if(dp>200)add(pro,dp/100,`${num(dp)} more residents ${vs}`);else if(dp<-200)add(con,-dp/100,`${num(-dp)} fewer residents ${vs}`);
+ const dh=p.homes-b.homes;if(dh>80)add(pro,dh/50,`${num(dh)} more homes, easing the housing crunch`);else if(dh<-80)add(con,-dh/50,`${num(-dh)} fewer homes ${vs}`);
+ const dj=p.jobs-b.jobs;if(dj>150)add(pro,dj/120,`${num(dj)} more jobs in the city`);else if(dj<-150)add(con,-dj/120,`${num(-dj)} fewer jobs ${vs}`);
+ const dg=(p.gl-b.gl)/b.gl*100;if(dg>1)add(pro,dg*2,`Grand list grows ${dg.toFixed(1)}% more, a stronger tax base`);else if(dg<-1)add(con,-dg*2,`Grand list is ${(-dg).toFixed(1)}% smaller ${vs}`);
+ const dn=p.net-b.net;if(dn>4e5)add(pro,dn/2e5,`Yearly budget is ${money(dn)} stronger`);else if(dn<-4e5)add(con,-dn/2e5,`Yearly budget is ${money(-dn)} weaker`);
+ const dc=p.cash-b.cash;if(dc>1e6)add(pro,dc/1e6,`${money(dc)} more in reserve after 5 years`);else if(dc<-1e6)add(con,dc/-1e6,`${money(-dc)} less in reserve after 5 years`);
+ if(p.spent>5e5)add(con,p.spent/1.5e6,`Costs ${money(p.spent)} up front`);
+ const da=p.app-b.app;if(da>1.5)add(pro,da*1.5,`Overall approval is ${Math.round(da)} points higher`);else if(da<-1.5)add(con,-da*1.5,`Overall approval is ${Math.round(-da)} points lower`);
+ for(const k in GN){const g=p.grp[k]-b.grp[k];if(g>4)add(pro,g/2,`${GN[k]} are happier (+${Math.round(g)} points)`);else if(g<-4)add(con,-g/2,`${GN[k]} push back (−${Math.round(-g)} points)`)}
+ const dd=p.damaged-b.damaged;if(dd<-2)add(pro,-dd/2,`${num(-dd)} fewer blocks damaged by storms`);else if(dd>2)add(con,dd/2,`${num(dd)} more blocks damaged by storms`);
+ if(p.lost)add(con,100,`Voted out at an election in ${p.lost} of 3 runs`);else if(b.lost)add(pro,90,'Survives the election that doing nothing loses');
+ if(p.broke)add(con,99,`The state takes over the budget in ${p.broke} of 3 runs`);else if(b.broke)add(pro,80,'Avoids a state takeover of the budget');
+ const top=a=>a.sort((x,y)=>y[0]-x[0]).slice(0,5).map(x=>x[1]);
+ return{pros:top(pro),cons:top(con)};
+}
+function simulatePlan(sc,picks){
+ const zero=sc.groups.map(()=>0),lab=pk=>pk.map((p,g)=>sc.groups[g].opts[p].l).join(' + ');
+ if(!BASE[sc.id]){BASE[sc.id]=runPlan(sc,zero);(TRIED[sc.id]=TRIED[sc.id]||[]).push({label:lab(zero),plan:BASE[sc.id]})}
+ const base=BASE[sc.id],isBase=picks.every(p=>p===0),plan=isBase?base:runPlan(sc,picks),label=lab(picks);
+ const cmp=isBase?base.start:base;
+ if(!isBase)TRIED[sc.id]=TRIED[sc.id].filter(t=>t.label!==label).concat({label,plan});
+ return{plan,base,cmp,isBase,label,...judge(plan,cmp,isBase?'than today':'than doing nothing')};
+}
+function apprChart(a,b){
+ const X=i=>34+i*(296/59),Y=v=>12+(75-clamp(v,30,75))/45*96,pts=s=>s.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+ return`<svg viewBox="0 0 340 150" role="img" aria-label="Approval over five years"><g font-size="10" fill="var(--muted)" text-anchor="end">${[40,50,60,70].map(v=>`<text x="28" y="${Y(v)+3}">${v}%</text><line x1="34" x2="330" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>`).join('')}</g>
+ <line x1="34" x2="330" y1="${Y(45)}" y2="${Y(45)}" stroke="var(--coral)" stroke-dasharray="3 3"/><text x="330" y="${Y(45)-4}" font-size="10" fill="var(--coral)" text-anchor="end">45% needed to win</text>
+ ${[21,45].map(i=>`<line x1="${X(i)}" x2="${X(i)}" y1="12" y2="108" stroke="var(--muted)" stroke-dasharray="2 3"/><text x="${X(i)}" y="9" font-size="10" fill="var(--muted)" text-anchor="middle">Election</text>`).join('')}
+ ${b?`<polyline points="${pts(b)}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>`:''}<polyline points="${pts(a)}" fill="none" stroke="#1f73ae" stroke-width="2.5"/>
+ <g font-size="10.5"><text x="34" y="128" fill="var(--muted)">Year 1</text><text x="330" y="128" fill="var(--muted)" text-anchor="end">Year 5</text>
+ <line x1="34" x2="52" y1="144" y2="144" stroke="#1f73ae" stroke-width="2.5"/><text x="56" y="147" fill="var(--ink)">This plan</text>${b?`<line x1="120" x2="138" y1="144" y2="144" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="142" y="147" fill="var(--ink)">Doing nothing</text>`:''}</g></svg>`;
+}
+function resultHTML(sc){
+ const r=scView.result,p=r.plan,b=r.cmp,vs=r.isBase?'vs. today':'vs. doing nothing';
+ const pts=v=>Math.round(v)+'%';
+ const rows=[['Residents',p.pop,b.pop,num,1],['Homes',p.homes,b.homes,num,1],['Jobs',p.jobs,b.jobs,num,1],['Grand list',p.gl,b.gl,money,1],['Yearly budget',p.net,b.net,money,1],['Cash on hand',p.cash,b.cash,money,1],['Approval',p.app,b.app,pts,1]];
+ if(p.spent||b.spent)rows.push(['Spent up front',p.spent,b.spent,money,-1]);
+ if(sc.events)rows.push(['Storm-damaged blocks',p.damaged,b.damaged,num,-1]);
+ const delta=(v,f,dir,isPct)=>{const t=isPct?Math.round(v):v;if(Math.abs(t)<(f===money?5e4:.5))return'<span class="note">no change</span>';
+  const txt=isPct?`${Math.abs(t)} pts`:f(Math.abs(v)).replace('$','$');return`<span class="${v*dir>0?'up':'dn'}">${v>0?'+':'−'}${txt}</span>`};
+ const head=`After 5 years: ${num(p.pop)} residents, a ${p.net>=0?'surplus':'deficit'} of ${money(Math.abs(p.net))} a year, and ${Math.round(p.app)}% approval.`;
+ const t=TRIED[sc.id]||[];
+ return`<div class="head">${esc(head)}</div><div class="note">${esc(r.label)} · average of 3 runs</div>
+ ${p.lost||p.broke?`<p class="dn" style="margin:8px 0 0;font-weight:600">${p.lost?`Lost an election in ${p.lost} of 3 runs. `:''}${p.broke?`Ran out of money in ${p.broke} of 3 runs.`:''}</p>`:''}
+ <div class="pc"><div><h4 class="up">Pros</h4><ul>${r.pros.length?r.pros.map(x=>`<li>${esc(x)}</li>`).join(''):'<li>No clear gains '+esc(vs)+'.</li>'}</ul></div>
+ <div><h4 class="dn">Cons</h4><ul>${r.cons.length?r.cons.map(x=>`<li>${esc(x)}</li>`).join(''):'<li>No clear downsides '+esc(vs)+'.</li>'}</ul></div></div>
+ <h3>The numbers</h3><table class="mt"><tr><th></th><th>This plan</th><th>${esc(vs)}</th></tr>${rows.map(([l,v,bv,f,dir])=>`<tr><td>${l}</td><td>${f(v)}</td><td>${delta(v-bv,f,dir,f===pts)}</td></tr>`).join('')}</table>
+ <h3>Approval over 5 years</h3><div class="chart">${apprChart(p.series,r.isBase?null:r.base.series)}</div>
+ ${t.length>1?`<h3>Plans you've tried</h3><table class="mt"><tr><th>Plan</th><th>Residents</th><th>Budget/yr</th><th>Approval</th></tr>${t.map(x=>`<tr><td>${esc(x.label)}</td><td>${num(x.plan.pop)}</td><td>${money(x.plan.net)}</td><td>${Math.round(x.plan.app)}%${x.plan.lost?' <span class="dn">voted out</span>':''}</td></tr>`).join('')}</table>`:''}
+ <p class="note">Each plan starts from the same New London and runs 60 months, 3 times with different luck. Results come from the game's simplified model, not a forecast.</p>`;
+}
+function renderScen(){
+ sheetMode='scen';const sc=SCEN.find(x=>x.id===scView.id);let h;
+ if(!sc)h=`<h2>Scenarios</h2><p class="note" style="font-size:14px">Test a policy for five years before you try it for real. Pick a situation, choose your moves, and see the pros and cons compared with doing nothing.</p>${SCEN.map(x=>`<button class="sc" data-s="${x.id}">${esc(x.title)}<small>${esc(x.brief)}</small></button>`).join('')}`;
+ else h=`<button class="btn" id="back" style="flex:none;padding:8px 14px;min-height:40px">← All scenarios</button><h2 style="margin-top:12px">${esc(sc.title)}</h2><p style="margin:4px 0">${esc(sc.brief)}</p>${sc.note?`<p class="note">${esc(sc.note)}</p>`:''}`
+  +sc.groups.map((g,gi)=>`<h3>${esc(g.name)}</h3><div class="opts">${g.opts.map((o,oi)=>`<button class="opt${scView.picks[gi]===oi?' on':''}" data-g="${gi}" data-o="${oi}">${esc(o.l)}${o.s?`<small>${esc(o.s)}</small>`:''}</button>`).join('')}</div>`).join('')
+  +`<div style="display:flex;margin-top:14px"><button class="btn go" id="run">Run 5 years</button></div><div id="res">${scView.result?resultHTML(sc):''}</div>`;
+ $('sheet').innerHTML=h+`<div style="display:flex;margin-top:16px"><button class="btn" id="close">Close</button></div>`;
+ $('sheet').querySelectorAll('.sc').forEach(b=>b.onclick=()=>{const x=SCEN.find(y=>y.id===b.dataset.s);scView={id:x.id,picks:x.groups.map(()=>0),result:null};renderScen();$('sheet').scrollTop=0});
+ $('sheet').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{scView.picks[+b.dataset.g]=+b.dataset.o;scView.result=null;renderScen()});
+ if($('back'))$('back').onclick=()=>{scView={id:null,picks:[],result:null};renderScen();$('sheet').scrollTop=0};
+ if($('run'))$('run').onclick=()=>{$('run').textContent='Running 5 years…';$('run').disabled=true;
+  setTimeout(()=>{try{scView.result=simulatePlan(sc,scView.picks)}catch(e){console.error(e);toast('That run hit a snag. Try again.','bad')}renderScen();const el=$('res');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},40)};
+ $('close').onclick=()=>$('sheet').classList.remove('open');
+}
 
 /* ---------- input ---------- */
 const pts=new Map();let drag=null,pinch=null,moved=false;
@@ -508,7 +669,8 @@ $('brush').onclick=()=>{brush=brush===1?3:1;$('brush').textContent=brush+'×';$(
 $('tools').onclick=e=>{const b=e.target.closest('.tool');if(!b)return;tool=b.dataset.t;if(tool!=='inspect')sel=-1;renderTools();refresh()};
 $('next').onclick=step;
 $('auto').onclick=()=>{if(autoT)return stopAuto();autoT=setInterval(step,1300);$('auto').textContent='Pause ❚❚';$('auto').classList.add('on')};
-$('hall').onclick=()=>{renderSheet();$('sheet').classList.add('open')};
+$('scen').onclick=()=>{stopAuto();renderScen();$('sheet').classList.add('open')};
+$('hall').onclick=()=>{sheetMode='hall';renderSheet();$('sheet').classList.add('open')};
 addEventListener('resize',resize);
 document.addEventListener('keydown',e=>{if(e.key===' '&&!$('modal').classList.contains('open')){e.preventDefault();step()}});
 
