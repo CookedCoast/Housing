@@ -179,7 +179,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
   <span><i class="dot s-warn"></i>Septic constrained</span><span><i class="dot s-bad"></i>Not feasible</span><span><i class="dot s-pend"></i>Not yet screened</span>
   <span><i class="dot" style="background:var(--ok)"></i>Septic layout, selected parcel (solid primary, light reserve; red = doesn’t fit)</span><span><i class="dot" style="border:2px dashed var(--navy)"></i>Usable land after offsets</span><span><i class="dot" style="background:var(--warn)"></i>Bed over a building or NDDB area</span><span><i class="dot" style="background:var(--water)"></i>Watercourses</span><span><i class="dot" style="background:#555"></i>Buildings</span><span><i class="dot" style="border:2px dotted #7a3fa0"></i>NDDB area</span>
  </div>
- <p class="note">The septic layout is sized from the design flow and the footprint per 150 gpd assumption, drawn as one or more beds, each two 3:1 strips (primary and 100% reserve), and placed on the best upland soil that fits. Watercourses come from DEEP's 1:24,000 hydrography, so small streams may be missing or a little off. Buildings come from FEMA's USA Structures footprints. It has no slope data, so treat it as a planning picture, not a design. SECOG parcel lines appear when you zoom in.</p></div>
+ <p class="note">The septic layout is sized from the design flow and the footprint per 150 gpd assumption, drawn as one or more beds, each two 3:1 strips (primary and 100% reserve), and placed on the best upland soil that fits. Watercourses come from DEEP's 1:24,000 hydrography, so small streams may be missing or a little off. Buildings come from the state's 2D Building Footprints, traced from 2023 LiDAR, so some may be missed under trees. It has no slope data, so treat it as a planning picture, not a design. SECOG parcel lines appear when you zoom in.</p></div>
 </section>
 </div></main>
 
@@ -386,8 +386,8 @@ function soilSummary(s,rows){const c=cfg();const mu={};const wetPolys=[];
 // Constraint shapes near a parcel: watercourses (a hard offset), buildings and NDDB areas (automatic placement avoids them;
 // a bed dragged by hand may cover a building, since it may come down).
 const HYDRO=AGO+'Connecticut_Hydrography_Set/FeatureServer/';
-// FEMA/ORNL USA Structures: every building footprint. SECOG's own 'Building' parcels cover only a few towns.
-const BLDGS='https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0';
+// CT 2D Building Footprints (2023 LiDAR, every building over 100 sf). SECOG's own 'Building' parcels cover only a few towns.
+const BLDGS='https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/2D_Building_Footprints/FeatureServer/0';
 function fetchCons(s){if(s.cons||s.consP||!S.live||!hasTurf)return s.consP;
  const [x0,y0,x1,y1]=turf.bbox(turf.buffer(s.f,250,{units:'feet'}));
  const env=JSON.stringify({xmin:x0,ymin:y0,xmax:x1,ymax:y1,spatialReference:{wkid:4326}});
