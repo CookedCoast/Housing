@@ -30,9 +30,24 @@ footer.foot{background:var(--navy);color:#fff;font-size:13px;padding:16px;margin
 .grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:0;border-left:5px solid var(--blue);border-radius:6px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.ctl{display:grid;gap:14px}
+.ctl{display:grid;gap:0}
 fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}
 legend{font-weight:800;font-size:14px;margin-bottom:6px;color:var(--navy);text-transform:uppercase;letter-spacing:.02em}
+.sec+.sec{border-top:1px solid var(--line);padding-top:8px}
+.sec>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:40px;font-weight:800;font-size:14px;color:var(--navy);text-transform:uppercase;letter-spacing:.02em}
+.sec>summary::-webkit-details-marker{display:none}.sec>summary::after{content:'+';font-size:20px;font-weight:500}.sec[open]>summary::after{content:'\2212'}
+.secb{display:grid;gap:8px;padding:4px 0 10px}
+.about{margin-top:6px}.about>summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:14px}
+.mapbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.mapbar button{min-height:38px;padding:4px 14px;font-size:14px}.mapbar button[aria-pressed=true]{background:var(--navy);color:#fff}
+.mapbar .chk{margin-left:auto}
+.grid.notools{grid-template-columns:minmax(0,1fr)}.grid.notools>aside{display:none}
+.grid.notools #map{height:clamp(420px,72vh,860px)}
+body.max{overflow:hidden}
+body.max #mapSec{position:fixed;inset:0;z-index:1500;background:var(--bg);padding:10px;display:flex;flex-direction:column}
+body.max #map{flex:1;height:auto;min-height:0}
+body.max #legendBox{max-height:28vh;overflow:auto}
+body.max .grid>aside{position:fixed;right:12px;top:62px;bottom:12px;width:min(340px,calc(100vw - 24px));overflow:auto;z-index:1600;box-shadow:0 4px 18px rgba(0,0,0,.2)}
 label{font-size:14px;color:var(--mute);display:grid;gap:4px}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 input[type=number],input[type=text],select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
@@ -104,13 +119,13 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
 <section class="band intro"><div class="wrap">
 <p class="crumb"><a href="index.html">&larr; Connecticut Housing Maps</a></p>
 <h1>Wastewater feasibility siting screen</h1>
-<p class="lede">Ranks Connecticut parcels for sewer access or septic suitability from public GIS data: SSURGO soils, water table and bedrock, wetland soils and NDDB areas, DPH/DEEP offsets, and the Coastal Boundary. It's a desktop screen to use before deep tests and percolation tests, and it doesn't replace them.</p>
+<details class="about"><summary>About this screen</summary><p class="lede">Ranks Connecticut parcels for sewer access or septic suitability from public GIS data: SSURGO soils, water table and bedrock, wetland soils and NDDB areas, DPH/DEEP offsets, and the Coastal Boundary. It's a desktop screen to use before deep tests and percolation tests, and it doesn't replace them.</p></details>
 <div id="banner">Checking whether live GIS lookups are reachable…</div>
 </div></section>
 
-<main class="band"><div class="wrap grid">
-<aside class="card ctl" aria-label="Project inputs">
- <fieldset><legend>Development</legend>
+<main class="band"><div class="wrap grid" id="lay">
+<aside class="card ctl" id="tools" aria-label="Project inputs">
+ <details class="sec" id="sec-dev" open><summary>Development</summary><div class="secb">
   <div class="seg" role="group" aria-label="Development type">
    <button id="tSF" aria-pressed="true">Single family</button><button id="tMF" aria-pressed="false">Multifamily</button>
   </div>
@@ -119,9 +134,9 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
    <label>Bedrooms / unit<input id="br" type="number" min="1" value="3"></label>
   </div>
   <div class="flow" id="flowBox"></div>
- </fieldset>
+ </div></details>
 
- <fieldset><legend>Load parcels</legend>
+ <details class="sec" id="sec-load" open><summary>Load parcels</summary><div class="secb">
   <p class="note" style="margin:0">Click any parcel on the map to add it and see its septic layout.</p>
   <label>GeoJSON (WGS84) or CSV with lat/lon
    <input id="file" type="file" accept=".geojson,.json,.csv"></label>
@@ -132,11 +147,11 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
   <label>Circle site size, where no parcel is mapped (acres)<input id="clickAc" type="number" min="0.1" step="0.1" value="1"></label>
   <button id="run" class="pri" disabled>Run GIS lookups</button>
   <span class="note" id="runNote"></span>
- </fieldset>
+ </div></details>
 
- <fieldset><legend>Scoring weights</legend><div id="weights"></div></fieldset>
+ <details class="sec" id="sec-wt"><summary>Scoring weights</summary><div class="secb"><div id="weights"></div></div></details>
 
- <fieldset><legend>Design assumptions</legend>
+ <details class="sec" id="sec-asm"><summary>Design assumptions</summary><div class="secb">
   <div class="row2">
    <label>Planning flow, gpd / bedroom<input id="gpdBr" type="number" min="50" value="150"></label>
    <label>Leaching bottom below grade, in<input id="bottomIn" type="number" min="0" value="18"></label>
@@ -146,18 +161,21 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
   <label>Septic footprint per 150 gpd, sf (primary + 100% reserve)<input id="fp" type="number" min="100" value="800"></label>
   <label class="chk"><input id="sewerTop" type="checkbox" checked> Rank sewered parcels first</label>
   <label class="chk"><input id="hideBad" type="checkbox"> Hide parcels that aren't feasible</label>
- </fieldset>
+ </div></details>
 </aside>
 
-<section aria-label="Map">
+<section aria-label="Map" id="mapSec">
+ <div class="mapbar" role="toolbar" aria-label="Map view">
+  <button id="tgTools" aria-pressed="true" aria-controls="tools">Tools</button><button id="tgLegend" aria-pressed="true" aria-controls="legendBox">Legend</button><button id="tgMax" aria-pressed="false">Full-screen map</button>
+  <label class="chk"><input type="checkbox" id="pl" checked> SECOG parcel lines</label>
+ </div>
  <div id="map"></div>
- <div class="legend">
+ <div id="legendBox"><div class="legend">
   <span><i class="dot s-sewer"></i>Sewer available</span><span><i class="dot s-ok"></i>Septic feasible</span>
   <span><i class="dot s-warn"></i>Septic constrained</span><span><i class="dot s-bad"></i>Not feasible</span><span><i class="dot s-pend"></i>Not yet screened</span>
   <span><i class="dot" style="background:var(--ok)"></i>Septic layout, selected parcel (solid primary, light reserve; red = doesn’t fit)</span><span><i class="dot" style="border:2px dashed var(--navy)"></i>Usable land after offsets</span>
-  <label class="chk" style="margin-left:auto"><input type="checkbox" id="pl" checked> SECOG parcel lines (zoom in to see)</label>
  </div>
- <p class="note">The septic layout is sized from the design flow and the footprint per 150 gpd assumption, drawn as two 3:1 strips (primary and 100% reserve) and placed on the best upland soil that fits. It has no slope data, so treat it as a planning picture, not a design.</p>
+ <p class="note">The septic layout is sized from the design flow and the footprint per 150 gpd assumption, drawn as two 3:1 strips (primary and 100% reserve) and placed on the best upland soil that fits. It has no slope data, so treat it as a planning picture, not a design. SECOG parcel lines appear when you zoom in.</p></div>
 </section>
 </div></main>
 
@@ -302,7 +320,7 @@ $('file').addEventListener('change',async e=>{const fl=e.target.files[0];if(!fl)
 async function probe(){if(location.protocol==='blob:'||!window.fetch){S.live=false;return banner()}
  try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),7000);
   const r=await fetch(L_COAST+'?f=json',{signal:ctl.signal});clearTimeout(t);S.live=r.ok}catch(e){S.live=false}banner()}
-function banner(){const b=$('banner');b.className=S.live?'on':'off';
+function banner(){const b=$('banner');b.className=S.live?'on':'off';b.hidden=!!S.live;
  b.innerHTML=S.live?'Live lookups are available: NRCS Soil Data Access and CT DEEP layers will be queried for each parcel.'
  :'Live GIS lookups aren\'t reachable right now. You can still load parcels that already carry attributes, or try the sample sites.';update()}
 function ringsWKT(g){const ring=r=>'('+r.map(p=>(+p[0]).toFixed(7)+' '+(+p[1]).toFixed(7)).join(',')+')';
@@ -502,6 +520,18 @@ $('tSF').addEventListener('click',()=>setType('sf'));$('tMF').addEventListener('
 document.querySelectorAll('aside input:not([type=file])').forEach(i=>i.addEventListener('input',()=>update()));
 $('run').addEventListener('click',runAll);
 $('clickAdd').addEventListener('click',()=>{S.clickMode=!S.clickMode;$('clickAdd').setAttribute('aria-pressed',S.clickMode);$('clickAdd').textContent=S.clickMode?'Click the map to add circles…':'Add circle sites by click';if(map)map.getContainer().style.cursor=S.clickMode?'crosshair':''});
+const UI=(()=>{try{return JSON.parse(localStorage.getItem('ww-ui'))||{}}catch(e){return{}}})();
+const saveUI=()=>{try{const {max,...keep}=UI;localStorage.setItem('ww-ui',JSON.stringify(keep))}catch(e){}};
+function applyUI(){const t=UI.tools!==false,lg=UI.legend!==false,mx=!!UI.max;
+ $('lay').classList.toggle('notools',!t);$('legendBox').hidden=!lg;document.body.classList.toggle('max',mx);
+ $('tgTools').setAttribute('aria-pressed',t);$('tgLegend').setAttribute('aria-pressed',lg);$('tgMax').setAttribute('aria-pressed',mx);
+ $('tgMax').textContent=mx?'Exit full screen':'Full-screen map';if(map)requestAnimationFrame(()=>map.invalidateSize())}
+$('tgTools').addEventListener('click',()=>{UI.tools=UI.tools===false;saveUI();applyUI()});
+$('tgLegend').addEventListener('click',()=>{UI.legend=UI.legend===false;saveUI();applyUI()});
+$('tgMax').addEventListener('click',()=>{UI.max=!UI.max;applyUI()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.max){UI.max=false;applyUI()}});
+document.querySelectorAll('details.sec').forEach(d=>{if(typeof UI[d.id]==='boolean')d.open=UI[d.id];d.addEventListener('toggle',()=>{UI[d.id]=d.open;saveUI()})});
+applyUI();
 setType('sf');probe();
 }
 </script>
