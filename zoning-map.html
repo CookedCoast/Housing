@@ -74,7 +74,7 @@ base.streets.addTo(map);
 
 const style=f=>({color:'#333',weight:.6,fillColor:COL[f.properties.Zones_Gen]||COL.Other,fillOpacity:.6});
 const layer=L.esri.featureLayer({url:URL_,simplifyFactor:.35,precision:6,style,
-  fields:['OBJECTID','ZONECLASS','ZONEDESC','ZoneAlias','TownName','Zones_Gen','ZoneAcres','MinLotSizeAC','MinLotSizeSF','Max_Height_ft','FAR','Min_Frontage_ft','Min_Front_Yard_ft','Min_Side_Yard_ft','Min_Rear_Yard_ft','Max_Lot_CoverageBLDGs','MaxDensity_UnitsPerAC','Purpose','CorePurpose','AllowedUses','NoteableAllowedUses','SpecialNotes','SourceURL','Link','FileLink']
+  fields:['OBJECTID','ZONECLASS','ZONEDESC','ZoneAlias','TownName','Zones_Gen','ZoneAcres','MinLotSizeAC','MinLotSizeSF','Max_Height_ft','FAR','Min_Frontage_ft','Min_Front_Yard_ft','Min_Side_Yard_ft','Min_Rear_Yard_ft','Max_Lot_CoverageBLDGs','Max_Lot_CoverageALLIMPV','MaxDensity_UnitsPerAC','Purpose','CorePurpose','AllowedUses','NoteableAllowedUses','SpecialNotes','SourceURL','Link','FileLink']
 }).addTo(map);
 layer.on('loading',()=>$('status').textContent='Loading zones…');
 layer.on('load',()=>$('status').textContent='Live data from the zoning service.');
@@ -88,12 +88,12 @@ const link=(v,t)=>/^https?:\/\//i.test(v||'')?`<a href="${esc(v)}" target="_blan
 // ---- parcel build-out ----
 const PARCELS='https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer/0';
 const SEWER='https://services1.arcgis.com/FjPcSmEFuDYlIdKC/ArcGIS/rest/services/Connected_Sewer_Service_Areas/FeatureServer/0';
-const ZFIELDS='ZONECLASS,ZONEDESC,ZoneAlias,TownName,Zones_Gen,MinLotSizeAC,MinLotSizeSF,Max_Height_ft,FAR,MaxDensity_UnitsPerAC,Unit_Cap_onParcel,Min_Floor_Area_PerUnit_sf,Max_Lot_CoverageBLDGs,Min_Frontage_ft,Min_Front_Yard_ft,Min_Side_Yard_ft,Min_Rear_Yard_ft,Purpose,CorePurpose,AllowedUses,NoteableAllowedUses,SpecialNotes,TransitMiddle,FileLink,MapLink,SourceURL';
+const ZFIELDS='ZONECLASS,ZONEDESC,ZoneAlias,TownName,Zones_Gen,MinLotSizeAC,MinLotSizeSF,Max_Height_ft,FAR,MaxDensity_UnitsPerAC,Unit_Cap_onParcel,Min_Floor_Area_PerUnit_sf,Max_Lot_CoverageBLDGs,Max_Lot_CoverageALLIMPV,Min_Frontage_ft,Min_Front_Yard_ft,Min_Side_Yard_ft,Min_Rear_Yard_ft,Purpose,CorePurpose,AllowedUses,NoteableAllowedUses,SpecialNotes,TransitMiddle,FileLink,MapLink,SourceURL';
 const PFIELDS='Town_Name,Location,Parcel_ID,Parcel_Type,Land_Acres,Zone,State_Use_Description,Appraised_Land,Appraised_Building,Living_Area,Shape__Area';
 const post=(url,o)=>fetch(url+'/query',{method:'POST',body:new URLSearchParams({f:'json',returnGeometry:'false',spatialRel:'esriSpatialRelIntersects',inSR:'4326',...o})}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error.message);return j});
 const atPt=(url,ll,o)=>post(url,{geometry:`${ll.lng},${ll.lat}`,geometryType:'esriGeometryPoint',...o});
 const VERD={fits:['Fits','#2e8b57'],check:['Check','#d08a10'],no:['Unlikely','#b23b3b']};
-// Development types read from zone type + purpose text (the layer's AllowedUses field is mostly empty).
+// Development types read from AllowedUses ("Permitted: …; Special permit: …") plus zone type and purpose text.
 const TYPES=[
   ['home','Single-family home',/residen|dwelling|single.family|rural/],
   ['multi','Two-family, townhouses or apartments',/multi.?family|two.family|apartment|duplex|townhouse|attached|multiple.dwelling|elderly housing|affordable/],
@@ -112,9 +112,11 @@ function buildout(z,lotSF){
   // These only apply once the fields are filled in the layer.
   const ac=lotSF/43560;
   if(z.MaxDensity_UnitsPerAC)r.units=Math.floor(ac*z.MaxDensity_UnitsPerAC);
-  if(z.Unit_Cap_onParcel)r.units=Math.min(r.units??Infinity,z.Unit_Cap_onParcel);
+  if(z.Unit_Cap_onParcel!=null)r.units=Math.min(r.units??Infinity,z.Unit_Cap_onParcel);  // 0 = no housing
   const floors=z.Max_Height_ft?Math.max(1,Math.floor(z.Max_Height_ft/11)):null;
-  const fp=z.Max_Lot_CoverageBLDGs?lotSF*(z.Max_Lot_CoverageBLDGs>1?z.Max_Lot_CoverageBLDGs/100:z.Max_Lot_CoverageBLDGs):null;
+  // Impervious coverage includes parking and drives, so as a building cap it is an upper bound.
+  const cov=z.Max_Lot_CoverageBLDGs??z.Max_Lot_CoverageALLIMPV;r.covImp=z.Max_Lot_CoverageBLDGs==null&&cov!=null;
+  const fp=cov?lotSF*(cov>1?cov/100:cov):null;
   const caps=[z.FAR?lotSF*z.FAR:null,fp&&floors?fp*floors:null].filter(v=>v!=null);
   if(caps.length)r.floorArea=Math.min(...caps);
   if(r.floorArea&&z.Min_Floor_Area_PerUnit_sf)r.units=Math.min(r.units??Infinity,Math.floor(r.floorArea/z.Min_Floor_Area_PerUnit_sf));
@@ -122,18 +124,22 @@ function buildout(z,lotSF){
 }
 function suggest(z,b,sewer,vacant){
   const txt=[z.Zones_Gen,z.ZONEDESC,z.Purpose,z.CorePurpose,z.AllowedUses,z.NoteableAllowedUses].join(' ').toLowerCase();
+  const au=String(z.AllowedUses||'').toLowerCase(),i=au.indexOf('special permit:');
+  const perm=i<0?au:au.slice(0,i),spec=i<0?'':au.slice(i);
   const out=[];const small=b.ratio!=null&&b.ratio<1;
   const lotNote=small?`Lot is ${Math.round(b.ratio*100)}% of the ${num(b.minLot)} sf minimum, so it may be a pre-existing nonconforming lot or need a variance.`:'';
   for(const [k,label,re] of TYPES){
     if(!re.test(txt))continue;
     let v='fits',why=[];
+    if(au&&!re.test(perm)){v='check';why.push(re.test(spec)?'Needs a special permit.':'Not in the zone’s allowed-use summary; named only in its type or purpose.')}
     if(k==='home'){
       if(small){v='check';why.push(lotNote)}
       else if(b.lots>=2){why.push(`Lot is ${b.ratio.toFixed(1)}× the minimum: by area alone it could split into up to ${b.lots} lots, one home each. Frontage, roads and wetlands will usually lower that.`)}
       else if(b.lots===1)why.push('Lot meets the minimum lot size for one home.');
       if(!vacant)why.push('There is already a building here.');
     }else if(k==='multi'){
-      v=sewer?'fits':'check';
+      if(!sewer)v='check';
+      if(b.units===0)v='no';
       why.push(sewer?'In a sewered area, which is what usually allows more homes per acre.':'No public sewer mapped here, so density depends on septic capacity. Run the parcel through Wastewater Siting.');
       if(b.units!=null)why.push(`Zone rules allow about ${b.units} units on this lot.`);
       if(small){v='check';why.push(lotNote)}
@@ -182,7 +188,11 @@ async function analyze(ll){
     const k=[[lotSF?num(lotSF/43560,' ac'):'–','Lot size'],[b.minLot?num(b.minLot/43560,' ac'):'Not in data','Zone minimum'],
       /^(Residential|Agricultural)$/.test(z?.Zones_Gen||'')?[b.lots!=null?(b.lots>=1?b.lots:'Below min'):'–','Lots by area']:[b.ratio!=null?(b.ratio>=1?'Yes':'No'):'–','Meets minimum'],[sw?'Yes':'No','Public sewer']];
     if(b.units!=null)k.push([b.units,'Max units']);
-    if(b.floorArea)k.push([num(Math.round(b.floorArea)),'Floor area sf']);
+    if(b.floorArea)k.push([num(Math.round(b.floorArea)),b.covImp?'Floor area sf (max)':'Floor area sf']);
+    const pct=v=>v==null?null:(v>1?v:v*100)+'%';
+    const rules=z?[['Frontage',num(z.Min_Frontage_ft,' ft')],['Front / side / rear',[z.Min_Front_Yard_ft,z.Min_Side_Yard_ft,z.Min_Rear_Yard_ft].some(v=>v!=null)?[z.Min_Front_Yard_ft,z.Min_Side_Yard_ft,z.Min_Rear_Yard_ft].map(v=>v??'–').join(' / ')+' ft':null],
+      ['Max height',num(z.Max_Height_ft,' ft')],['Building coverage',pct(z.Max_Lot_CoverageBLDGs)],['Impervious coverage',pct(z.Max_Lot_CoverageALLIMPV)],['FAR',num(z.FAR)],
+      ['Density',num(z.MaxDensity_UnitsPerAC,' units/ac')],['Units per parcel',num(z.Unit_Cap_onParcel)],['Min unit size',num(z.Min_Floor_Area_PerUnit_sf,' sf')]].filter(r=>r[1]!=null):[];
     const regs=z?(link(z.FileLink,'Zoning regulations')||link(z.SourceURL,'Zoning regulations')):null;
     const used=p.State_Use_Description?esc(p.State_Use_Description)+(vacant?'':' · has buildings'):(vacant?'No building value on record':'Built');
     box.innerHTML=`<h3>${esc(p.Location||'Selected location')}</h3>
@@ -191,10 +201,12 @@ async function analyze(ll){
       ${split}
       <div class="kpis">${k.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
       ${sug.length?`<b>What could go here</b><ul class="sug">${sug.map(s=>`<li style="--c:${VERD[s.v][1]}"><b>${esc(s.label)}<span class="tag">${VERD[s.v][0]}</span></b><small>${esc(s.why)}</small></li>`).join('')}</ul>`:(z?'<p class="fine">This zone has no type or purpose text in the data to suggest uses from.</p>':'')}
+      ${rules.length?`<details class="fine" open><summary>Zone rules</summary><table>${rules.map(([l,v])=>`<tr><td>${esc(l)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table></details>`:''}
+      ${z?.SpecialNotes?`<p class="fine"><b>Notes:</b> ${esc(z.SpecialNotes)}</p>`:''}
       ${z?.Purpose||z?.CorePurpose?`<details class="fine"><summary>Zone purpose</summary>${esc(z.Purpose||z.CorePurpose)}</details>`:''}
       ${z?.NoteableAllowedUses||z?.AllowedUses?`<p class="fine"><b>Allowed uses:</b> ${esc(z.AllowedUses||z.NoteableAllowedUses)}</p>`:''}
       ${sw?`<p class="fine">Sewer: ${esc(sw.TOWN||'')} system to ${esc(sw.TreatmentFacility||'treatment plant')}.</p>`:''}
-      <p class="fine">Screening estimate from the zoning layer, not a zoning determination. The layer has lot size and purpose for most zones but no density, height, setback or allowed-use numbers yet. ${regs?'Confirm in the '+regs+'.':''} <a href="wastewater-siting.html">Wastewater Siting</a> screens septic suitability.</p>`;
+      <p class="fine">Screening estimate from the zoning layer, not a zoning determination. Zone rules come from a December 2026 read of each town's regulations; floating and planned districts set theirs per project. ${regs?'Confirm in the '+regs+'.':''} <a href="wastewater-siting.html">Wastewater Siting</a> screens septic suitability.</p>`;
     box.closest('aside').scrollTop=0;
   }catch(e){if(my===seq)box.innerHTML='<p>Could not look this up: '+esc(e.message)+'</p>'}
 }
