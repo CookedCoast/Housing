@@ -153,6 +153,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
  <div class="legend">
   <span><i class="dot s-sewer"></i>Sewer available</span><span><i class="dot s-ok"></i>Septic feasible</span>
   <span><i class="dot s-warn"></i>Septic constrained</span><span><i class="dot s-bad"></i>Not feasible</span><span><i class="dot s-pend"></i>Not yet screened</span>
+  <label class="chk" style="margin-left:auto"><input type="checkbox" id="pl" checked> SECOG parcel lines (zoom in to see)</label>
  </div>
 </section>
 </div></main>
@@ -200,6 +201,7 @@ wetland_pct (0–100), nddb (Y/N), coastal (Y/N), area_sf, usable_sf</code></pre
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+<script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -208,6 +210,8 @@ const AGO='https://services1.arcgis.com/FjPcSmEFuDYlIdKC/ArcGIS/rest/services/';
 const L_SEWER=AGO+'Connected_Sewer_Service_Areas/FeatureServer/0';
 const L_NDDB=AGO+'Natural_Diversity_Database/FeatureServer/0';
 const L_COAST=AGO+'Coastal_Boundary/FeatureServer/0';
+const SECOG_PARCELS='https://services6.arcgis.com/c8bwOPjaFB6olbad/arcgis/rest/services/Tax_Parcels_SECOG_WFL1/FeatureServer/1';
+const PRANK={'1':0,'2':1};  // where SECOG polygons stack, prefer the lot, then the condo; type 6 is a building footprint
 const L_PARCEL='https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer/0';
 const M2SF=10.7639;
 const W_DEF={soil:25,gw:20,rock:15,eco:15,off:15,coast:10};
@@ -234,14 +238,23 @@ $('weights').innerHTML=Object.keys(W_DEF).map(k=>`<div class="wt"><span>${W_LBL[
 
 /* ---------- map ---------- */
 let map=null,layer=null;
-if(hasL){map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41.6,-72.7],9);
+if(hasL){map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41.45,-72.1],10);
  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:'Basemap © Esri'}).addTo(map);
+ // SECOG parcel lines under the site shapes; not clickable, so clicks reach the map.
+ map.createPane('parcels').style.cssText='z-index:350;pointer-events:none';
+ const plines=L.esri?L.esri.featureLayer({url:SECOG_PARCELS,where:"Parcel_Type <> '6'",fields:['OBJECTID'],minZoom:15,simplifyFactor:.2,precision:6,interactive:false,
+   renderer:L.canvas({pane:'parcels'}),style:()=>({color:'#222',weight:.7,opacity:.8,fill:false})}).addTo(map):null;
+ $('pl').addEventListener('change',e=>plines&&(e.target.checked?plines.addTo(map):map.removeLayer(plines)));
  layer=L.featureGroup().addTo(map);
  map.on('click',async e=>{if(!S.clickMode||!hasTurf)return;const ll=[e.latlng.lng,e.latlng.lat];
-  if(S.live){try{const body=new URLSearchParams({f:'geojson',geometry:ll.join(','),geometryType:'esriGeometryPoint',inSR:'4326',spatialRel:'esriSpatialRelIntersects',
-    outFields:'Town_Name,Location,Parcel_ID,Land_Acres',outSR:'4326',geometryPrecision:'6',returnGeometry:'true'});
-   const j=await (await fetch(L_PARCEL+'/query',{method:'POST',body})).json();const f=(j.features||[])[0];
-   if(f&&f.geometry){const p=f.properties||{};if(S.sites.some(s=>s.props.Parcel_ID&&s.props.Parcel_ID===p.Parcel_ID&&s.props.Town_Name===p.Town_Name))return;
+  if(S.live){try{const q=(url,fields)=>fetch(url+'/query',{method:'POST',body:new URLSearchParams({f:'geojson',geometry:ll.join(','),geometryType:'esriGeometryPoint',inSR:'4326',
+     spatialRel:'esriSpatialRelIntersects',outFields:fields,outSR:'4326',geometryPrecision:'6',returnGeometry:'true'})}).then(r=>r.json()).then(j=>j.features||[]);
+   // SECOG tax parcels first; the statewide CAMA layer covers clicks outside the region.
+   let f=(await q(SECOG_PARCELS,'Town_Name,Location,Parcel_ID,Parcel_Type,Link,Acres_Gis').catch(()=>[])).filter(x=>x.geometry&&x.properties.Parcel_Type!=='6')
+     .sort((a,b)=>(PRANK[a.properties.Parcel_Type]??9)-(PRANK[b.properties.Parcel_Type]??9))[0];
+   if(!f)f=(await q(L_PARCEL,'Town_Name,Location,Parcel_ID,Land_Acres')).find(x=>x.geometry);
+   if(f){const p=f.properties||{};const key=x=>x.Link||(x.Parcel_ID&&x.Town_Name?x.Town_Name+'|'+x.Parcel_ID:null);
+    if(key(p)&&S.sites.some(s=>key(s.props)===key(p)))return;
     addSites([{name:[p.Location,p.Town_Name].filter(Boolean).join(', ')||'Parcel '+(p.Parcel_ID||''),geom:f.geometry,props:p}]);return}}catch(err){}}
   const ac=Math.max(.1,num($('clickAc').value)||1);
   const r=Math.sqrt(ac*43560/Math.PI);const g=turf.circle(ll,r,{units:'feet',steps:24});
