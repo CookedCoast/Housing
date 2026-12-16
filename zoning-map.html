@@ -99,7 +99,7 @@ const SEWER='https://services1.arcgis.com/FjPcSmEFuDYlIdKC/ArcGIS/rest/services/
 const ZFIELDS='ZONECLASS,ZONEDESC,ZoneAlias,TownName,Zones_Gen,MinLotSizeAC,MinLotSizeSF,Max_Height_ft,FAR,MaxDensity_UnitsPerAC,Unit_Cap_onParcel,Min_Floor_Area_PerUnit_sf,Max_Lot_CoverageBLDGs,Max_Lot_CoverageALLIMPV,Min_Frontage_ft,Min_Front_Yard_ft,Min_Side_Yard_ft,Min_Rear_Yard_ft,Purpose,CorePurpose,AllowedUses,NoteableAllowedUses,SpecialNotes,TransitMiddle,FileLink,MapLink,SourceURL';
 const PFIELDS='Town_Name,Location,Parcel_ID,Parcel_Type,Link,Acres_Gis';
 const CFIELDS='land_acres,state_use_description,appraised_building,parcel_frontage';
-const PRANK={'1':0,'2':1};  // where polygons stack, prefer the lot, then the condo; never a building footprint
+const PRANK={'1':0,'Standard Parcel':0,'2':1,'Condo Main':1,'Condo Unit':2};  // towns code types as numbers or words; ROW, water, paper street and building shapes are skipped, a blank type ranks last
 const post=(url,o)=>fetch(url+'/query',{method:'POST',body:new URLSearchParams({f:'json',returnGeometry:'false',spatialRel:'esriSpatialRelIntersects',inSR:'4326',...o})}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error.message);return j});
 const atPt=(url,ll,o)=>post(url,{geometry:`${ll.lng},${ll.lat}`,geometryType:'esriGeometryPoint',...o});
 const VERD={fits:['Fits','#2e8b57'],check:['Check','#d08a10'],no:['Unlikely','#b23b3b']};
@@ -176,8 +176,8 @@ async function analyze(ll){
       atPt(URL_,ll,{outFields:ZFIELDS}),
       atPt(SEWER,ll,{outFields:'TOWN,Sewers,SewerStatus,TreatmentFacility'}).catch(()=>({features:[]}))]);
     if(my!==seq)return;
-    const pf=(pj.features||[]).filter(f=>f.properties.Parcel_Type!=='6')
-      .sort((a,b)=>(PRANK[a.properties.Parcel_Type]??9)-(PRANK[b.properties.Parcel_Type]??9))[0];
+    const pf=(pj.features||[]).filter(f=>((t)=>t==null||t in PRANK)(f.properties.Parcel_Type))
+      .sort((a,b)=>(PRANK[a.properties.Parcel_Type]??5)-(PRANK[b.properties.Parcel_Type]??5))[0];
     const z=(zj.features||[])[0]?.attributes;
     if(pf){hi=L.geoJSON(pf,{style:{color:'#1f73ae',weight:3,fill:false},interactive:false}).addTo(map)}
     const p={...pf?.properties};

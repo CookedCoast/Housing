@@ -179,7 +179,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
   <span><i class="dot s-warn"></i>Septic constrained</span><span><i class="dot s-bad"></i>Not feasible</span><span><i class="dot s-pend"></i>Not yet screened</span>
   <span><i class="dot" style="background:var(--ok)"></i>Septic layout, selected parcel (solid primary, light reserve; red = doesn’t fit)</span><span><i class="dot" style="border:2px dashed var(--navy)"></i>Usable land after offsets</span><span><i class="dot" style="background:var(--warn)"></i>Bed over a building or NDDB area</span><span><i class="dot" style="background:var(--water)"></i>Watercourses</span><span><i class="dot" style="background:#555"></i>Buildings</span><span><i class="dot" style="border:2px dotted #7a3fa0"></i>NDDB area</span>
  </div>
- <p class="note">The septic layout is sized from the design flow and the footprint per 150 gpd assumption, drawn as one or more beds, each two 3:1 strips (primary and 100% reserve), and placed on the best upland soil that fits. Watercourses come from DEEP's 1:24,000 hydrography, so small streams may be missing or a little off. It has no slope data, so treat it as a planning picture, not a design. SECOG parcel lines appear when you zoom in.</p></div>
+ <p class="note">The septic layout is sized from the design flow and the footprint per 150 gpd assumption, drawn as one or more beds, each two 3:1 strips (primary and 100% reserve), and placed on the best upland soil that fits. Watercourses come from DEEP's 1:24,000 hydrography, so small streams may be missing or a little off. Buildings come from the state's 2D Building Footprints, traced from 2023 LiDAR, so some may be missed under trees. It has no slope data, so treat it as a planning picture, not a design. SECOG parcel lines appear when you zoom in.</p></div>
 </section>
 </div></main>
 
@@ -236,7 +236,7 @@ const L_SEWER=AGO+'Connected_Sewer_Service_Areas/FeatureServer/0';
 const L_NDDB=AGO+'Natural_Diversity_Database/FeatureServer/0';
 const L_COAST=AGO+'Coastal_Boundary/FeatureServer/0';
 const SECOG_PARCELS='https://services6.arcgis.com/c8bwOPjaFB6olbad/arcgis/rest/services/Tax_Parcels_SECOG_WFL1/FeatureServer/1';
-const PRANK={'1':0,'2':1};  // where SECOG polygons stack, prefer the lot, then the condo; type 6 is a building footprint
+const PRANK={'1':0,'Standard Parcel':0,'2':1,'Condo Main':1,'Condo Unit':2};  // towns code types as numbers or words; ROW, water, paper street and building shapes are skipped, a blank type ranks last
 const L_PARCEL='https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer/0';
 const M2SF=10.7639;
 const W_DEF={soil:25,gw:20,rock:15,eco:15,off:15,coast:10};
@@ -275,8 +275,8 @@ if(hasL){map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41
   if(S.live){try{const q=(url,fields)=>fetch(url+'/query',{method:'POST',body:new URLSearchParams({f:'geojson',geometry:ll.join(','),geometryType:'esriGeometryPoint',inSR:'4326',
      spatialRel:'esriSpatialRelIntersects',outFields:fields,outSR:'4326',geometryPrecision:'6',returnGeometry:'true'})}).then(r=>r.json()).then(j=>j.features||[]);
    // SECOG tax parcels first; the statewide CAMA layer covers clicks outside the region.
-   let f=(await q(SECOG_PARCELS,'Town_Name,Location,Parcel_ID,Parcel_Type,Link,Acres_Gis').catch(()=>[])).filter(x=>x.geometry&&x.properties.Parcel_Type!=='6')
-     .sort((a,b)=>(PRANK[a.properties.Parcel_Type]??9)-(PRANK[b.properties.Parcel_Type]??9))[0];
+   let f=(await q(SECOG_PARCELS,'Town_Name,Location,Parcel_ID,Parcel_Type,Link,Acres_Gis').catch(()=>[])).filter(x=>x.geometry&&((t)=>t==null||t in PRANK)(x.properties.Parcel_Type))
+     .sort((a,b)=>(PRANK[a.properties.Parcel_Type]??5)-(PRANK[b.properties.Parcel_Type]??5))[0];
    if(!f)f=(await q(L_PARCEL,'Town_Name,Location,Parcel_ID,Land_Acres')).find(x=>x.geometry);
    if(f){const p=f.properties||{};const key=x=>x.Link||(x.Parcel_ID&&x.Town_Name?x.Town_Name+'|'+x.Parcel_ID:null);
     const ex=key(p)&&S.sites.find(s=>key(s.props)===key(p));if(ex){select(ex.id,false);return}
@@ -386,13 +386,15 @@ function soilSummary(s,rows){const c=cfg();const mu={};const wetPolys=[];
 // Constraint shapes near a parcel: watercourses (a hard offset), buildings and NDDB areas (automatic placement avoids them;
 // a bed dragged by hand may cover a building, since it may come down).
 const HYDRO=AGO+'Connecticut_Hydrography_Set/FeatureServer/';
+// CT 2D Building Footprints (2023 LiDAR, every building over 100 sf). SECOG's own 'Building' parcels cover only a few towns.
+const BLDGS='https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/2D_Building_Footprints/FeatureServer/0';
 function fetchCons(s){if(s.cons||s.consP||!S.live||!hasTurf)return s.consP;
  const [x0,y0,x1,y1]=turf.bbox(turf.buffer(s.f,250,{units:'feet'}));
  const env=JSON.stringify({xmin:x0,ymin:y0,xmax:x1,ymax:y1,spatialReference:{wkid:4326}});
  const q=(url,where)=>fetch(url+'/query',{method:'POST',body:new URLSearchParams({f:'geojson',where,geometry:env,geometryType:'esriGeometryEnvelope',inSR:'4326',
-   spatialRel:'esriSpatialRelIntersects',outFields:'OBJECTID',outSR:'4326',geometryPrecision:'6',returnGeometry:'true'})}).then(r=>r.json()).then(j=>(j.features||[]).filter(f=>f.geometry)).catch(()=>null);
+   spatialRel:'esriSpatialRelIntersects',outFields:'',outSR:'4326',geometryPrecision:'6',returnGeometry:'true'})}).then(r=>r.json()).then(j=>(j.features||[]).filter(f=>f.geometry)).catch(()=>null);
  s.consP=Promise.all([q(HYDRO+'0',"AV_LEGEND IN ('Water','Intermittent Water','Shore')"),q(HYDRO+'1',"AV_LEGEND IN ('Water','Intermittent Water','Marsh','Inundated Area','Flats')"),
-   q(SECOG_PARCELS,"Parcel_Type = '6'"),q(L_NDDB,'1=1')])
+   q(BLDGS,'1=1'),q(L_NDDB,'1=1')])
   .then(([wl,wp,bld,nddb])=>{s.cons={water:[...(wl||[]),...(wp||[])],bld:bld||[],nddb:nddb||[],waterOk:!!(wl&&wp)};s.consP=null;s.ug=s.fp=null;update()});
  return s.consP}
 const unionAll=fs=>fs.reduce((a,b)=>{try{return a?turf.union(a,b):b}catch(e){return a}},null);
