@@ -165,10 +165,13 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
    <label>Offset from wetland soils, ft<input id="wetBuf" type="number" min="0" value="50"></label>
    <label>Offset from watercourses, ft<input id="waterBuf" type="number" min="0" value="50"></label>
   </div>
-  <label>Floor area per unit, sf<input id="flr" type="number" min="200" value="1200"></label>
+  <label>Unit size (living area), sf<input id="flr" type="number" min="200" value="1200"></label>
   <label>Default yards where zoning has none: front / side / rear, ft</label>
   <div class="row3"><input id="yf" type="number" min="0" value="30" aria-label="Default front yard, ft"><input id="ys" type="number" min="0" value="15" aria-label="Default side yard, ft"><input id="yr" type="number" min="0" value="30" aria-label="Default rear yard, ft"></div>
-  <div class="row2"><label>Stories<input id="stories" type="number" min="1" max="12" value="2"></label><label>Septic to building, ft<input id="sepB" type="number" min="0" value="25"></label></div>
+  <div class="row2"><label>Levels<input id="stories" type="number" min="1" max="12" value="2"></label><label>Units per level<input id="upl" type="number" min="1" placeholder="even split"></label></div>
+  <div class="row3"><label>Stair cores<input id="stairs" type="number" min="0" value="0"></label><label>Each stair, sf<input id="stairSf" type="number" min="0" value="200"></label><label>Corridors, walls %<input id="circ" type="number" min="0" max="100" value="0"></label></div>
+  <label class="chk"><input id="elev" type="checkbox"> Elevator (adds 100 sf a level)</label>
+  <label>Septic to building, ft<input id="sepB" type="number" min="0" value="25"></label>
   <label>Septic footprint per 150 gpd, sf (primary + 100% reserve)<input id="fp" type="number" min="100" value="800"></label>
   <label class="chk"><input id="sewerTop" type="checkbox" checked> Rank sewered parcels first</label>
   <label class="chk"><input id="hideBad" type="checkbox"> Hide parcels that aren't feasible</label>
@@ -258,13 +261,15 @@ const clamp=(x,a=0,b=100)=>Math.max(a,Math.min(b,x));
 
 /* ---------- inputs ---------- */
 function cfg(){return{units:Math.max(1,num($('units').value)||1),br:Math.max(1,num($('br').value)||1),gpdBr:num($('gpdBr').value)||150,
- bottomIn:num($('bottomIn').value)??18,setback:num($('setback').value)??10,wetBuf:num($('wetBuf').value)??50,waterBuf:num($('waterBuf').value)??50,beds:$('beds').value,flr:num($('flr').value)||1200,stories:Math.max(1,num($('stories').value)||2),sepB:num($('sepB').value)??25,ydef:{f:num($('yf').value)??30,s:num($('ys').value)??15,r:num($('yr').value)??30},fp:num($('fp').value)||800,
+ bottomIn:num($('bottomIn').value)??18,setback:num($('setback').value)??10,wetBuf:num($('wetBuf').value)??50,waterBuf:num($('waterBuf').value)??50,beds:$('beds').value,flr:num($('flr').value)||1200,stories:Math.max(1,num($('stories').value)||2),upl:num($('upl').value),stairs:num($('stairs').value)??0,stairSf:num($('stairSf').value)??200,circ:num($('circ').value)??0,elev:$('elev').checked,sepB:num($('sepB').value)??25,ydef:{f:num($('yf').value)??30,s:num($('ys').value)??15,r:num($('yr').value)??30},fp:num($('fp').value)||800,
  sewerTop:$('sewerTop').checked,hideBad:$('hideBad').checked}}
 function flow(c){return (S.type==='sf'?1:c.units)*c.br*c.gpdBr}
 function path(q){return q>7500?{k:'DEEP',t:'DEEP subsurface discharge permit'}:q>=2000?{k:'DPH',t:'DPH large-system plan approval'}:{k:'Local',t:'Local director of health'}}
-function renderFlow(){const c=cfg(),q=flow(c),p=path(q);
- $('flowBox').innerHTML=`Design flow <b>${fmt(q)}</b> gpd · ${esc(p.t)}<br><span class="note">Septic footprint needed ≈ ${fmt(q/150*c.fp)} sf · groundwater separation ${q>=2000?24:18} in or more</span>`}
-function setType(t){S.type=t;$('stories').value=t==='sf'?2:3;$('tSF').setAttribute('aria-pressed',t==='sf');$('tMF').setAttribute('aria-pressed',t==='mf');
+function renderFlow(){const c=cfg(),q=flow(c),p=path(q),P=program(c);
+ // units per level decides the levels: show them in the locked Levels box
+ $('stories').disabled=!!c.upl;if(c.upl)$('stories').value=P.lv;
+ $('flowBox').innerHTML=`Design flow <b>${fmt(q)}</b> gpd · ${esc(p.t)}<br><span class="note">Septic footprint needed ≈ ${fmt(q/150*c.fp)} sf · groundwater separation ${q>=2000?24:18} in or more<br>Building ≈ <b>${fmt(P.area)}</b> sf footprint × ${P.lv} level${P.lv>1?'s':''} (${P.upl} unit${P.upl>1?'s':''} a level, about ${P.ht} ft tall)</span>`}
+function setType(t){S.type=t;const mf=t==='mf';$('stories').value=mf?3:2;$('stairs').value=mf?2:0;$('circ').value=mf?15:0;$('upl').value='';$('elev').checked=false;$('tSF').setAttribute('aria-pressed',t==='sf');$('tMF').setAttribute('aria-pressed',t==='mf');
  $('units').disabled=t==='sf';if(t==='sf')$('units').value=1;else if(+$('units').value<2)$('units').value=12;update()}
 $('weights').innerHTML=Object.keys(W_DEF).map(k=>`<div class="wt"><span>${W_LBL[k]}</span><input type="range" min="0" max="40" value="${W_DEF[k]}" id="w_${k}" aria-label="${W_LBL[k]} weight"><output id="o_${k}">${W_DEF[k]}</output></div>`).join('');
 
@@ -502,8 +507,15 @@ function envelope(s,c,fp){const U=usableGeom(s,c),y=yards(s,c),k=[U.k,JSON.strin
  if(fp)for(const b of fp.beds)cut.push(c.sepB>0?turf.buffer(b.full,c.sepB,{units:'feet'}):b.full);
  const r=cutAll(s.f,cut);
  return s.env={k,f:r.f,bad:r.bad,edges:E,y,unknownStreet:E.some(e=>e.kind==='all'),edgesEdited:!!s.eov&&Object.keys(s.eov).length>0}}
-function placeBuilding(s,c,fp){const env=envelope(s,c,fp),units=S.type==='sf'?1:c.units,area=units*c.flr/c.stories,r=S.type==='sf'?1.5:2.5;
- const W=Math.sqrt(area/r),L=r*W,man=s.bman||null,k=[env.k,Math.round(area),r,man?JSON.stringify(man):''].join('|');if(s.bfp&&s.bfp.k===k)return s.bfp;
+// Building program: levels set the units per level, or "Units per level" sets the levels. One level's footprint =
+// units on it × unit size × (1 + corridors and walls) + stair cores + elevator (100 sf).
+function program(c){const units=S.type==='sf'?1:c.units;let lv=Math.max(1,Math.round(c.stories)),upl=c.upl;
+ if(upl){upl=Math.min(Math.round(upl),units);lv=Math.ceil(units/upl)}else upl=Math.ceil(units/lv);
+ const unitsA=upl*c.flr,circA=unitsA*c.circ/100,stairA=c.stairs*c.stairSf,elevA=c.elev?100:0,area=unitsA+circA+stairA+elevA;
+ return{units,lv,upl,unitsA,circA,stairA,elevA,area,gross:area*lv,ht:lv*11}}
+const progTxt=(P,c)=>`${P.upl} unit${P.upl>1?'s':''} a level × ${fmt(c.flr)} sf${P.circA?` + ${fmt(c.circ)}% corridors and walls`:''}${P.stairA?` + ${c.stairs} stair${c.stairs>1?'s':''} × ${fmt(c.stairSf)} sf`:''}${P.elevA?' + elevator 100 sf':''} = ${fmt(P.area)} sf footprint, × ${P.lv} level${P.lv>1?'s':''} = ${fmt(P.gross)} sf total for ${P.units} unit${P.units>1?'s':''}`;
+function placeBuilding(s,c,fp){const env=envelope(s,c,fp),P=program(c),units=P.units,area=P.area,r=S.type==='sf'?1.5:2.5;
+ const W=Math.sqrt(area/r),L=r*W,man=s.bman||null,k=[env.k,Math.round(area),r,P.lv,c.elev,c.stairs,man?JSON.stringify(man):''].join('|');if(s.bfp&&s.bfp.k===k)return s.bfp;
  const fits=g=>within(g,env.f),mk=(c0,t)=>{const o=turf.point(c0),g=bedRect(o,t,L,-W/2,W/2);return{c:c0,t,g,ok:!!env.f&&fits(g)}};
  let b=null;
  if(man)b=mk(man.c,man.t);
@@ -517,8 +529,10 @@ function placeBuilding(s,c,fp){const env=envelope(s,c,fp),units=S.type==='sf'?1:
  const z=s.cons?.zone||{},cov=num(z.Max_Lot_CoverageBLDGs),covMax=cov==null?null:(cov>1?cov:cov*100),ac=(s.areaSf||0)/43560,dens=num(z.MaxDensity_UnitsPerAC),ht=num(z.Max_Height_ft),flags=[];
  if(covMax!=null&&s.areaSf&&area/s.areaSf*100>covMax)flags.push(`building coverage ${fmt(area/s.areaSf*100,1)}% is over the ${fmt(covMax)}% zoning limit`);
  if(dens&&units>dens*ac+1e-9)flags.push(`${units} units is over the zoning density of ${fmt(dens*ac,1)} units (${fmt(dens,1)} per acre)`);
- if(ht&&c.stories*11>ht)flags.push(`${c.stories} stories (about ${c.stories*11} ft) is over the ${fmt(ht)} ft height limit`);
- return s.bfp={k,...b,L,W,area,units,env,manual:!!man,flags,covPct:s.areaSf?area/s.areaSf*100:null}}
+ if(ht&&P.ht>ht)flags.push(`${P.lv} levels (about ${P.ht} ft) is over the ${fmt(ht)} ft height limit`);
+ if(P.lv>3&&!c.elev)flags.push(`${P.lv} levels without an elevator: buildings over 3 levels usually need one`);
+ if(S.type==='mf'&&P.lv>1&&c.stairs<2)flags.push(`${c.stairs||'no'} stair core${c.stairs===1?'':'s'} for a multi-level building: two exits are usually required`);
+ return s.bfp={k,...b,L,W,area,units,env,prog:P,manual:!!man,flags,covPct:s.areaSf?area/s.areaSf*100:null}}
 async function runAll(){const btn=$('run');btn.disabled=true;const todo=S.sites.filter(s=>s.st!=='done');let n=0;
  const work=async()=>{while(todo.length){const s=todo.shift();s.st='busy';try{await lookup(s);s.st='done'}catch(e){s.st='err';s.err=e.message}
   n++;$('runNote').textContent=`Screened ${n} site${n>1?'s':''}…`;update()}};
@@ -594,7 +608,7 @@ function drawEdgeTags(s,B){for(const g of edgeGroups(B.env.edges)){if(g.len<15)c
    .on('click',()=>{s.eov=s.eov||{};const nk=NEXT[g.kind];for(const i of g.ix)s.eov[i]=nk;s.env=s.bfp=null;update()}).addTo(layer)}}
 function drawBuilding(s,c,fp){const B=placeBuilding(s,c,fp),bc=ok=>ok?(B.flags.length?cssv('--warn'):'#3b3f8f'):cssv('--bad');
  if(B.env.f)L.geoJSON(B.env.f,{interactive:false,style:{color:'#5b3c88',weight:1.6,dashArray:'10 3 2 3',fillColor:'#5b3c88',fillOpacity:.07}}).addTo(layer);
- const pg=L.polygon(toLL(B.g),{color:bc(B.ok),weight:2,fillColor:bc(B.ok),fillOpacity:.6}).bindTooltip(`Building · ${fmt(B.area)} sf footprint × ${c.stories} stories`).addTo(layer);
+ const pg=L.polygon(toLL(B.g),{color:bc(B.ok),weight:2,fillColor:bc(B.ok),fillOpacity:.6}).bindTooltip(`Building · ${fmt(B.area)} sf footprint × ${B.prog.lv} levels`).addTo(layer);
  const tip=(cc,t)=>turf.destination(cc,B.L/2+12,t,{units:'feet'}).geometry.coordinates.slice().reverse();
  const mv=L.marker([B.c[1],B.c[0]],{draggable:true,icon:handle('h-move h-bld','Drag to move the building'),keyboard:false}).addTo(layer);
  const rt=L.marker(tip(B.c,B.t),{draggable:true,icon:handle('h-rot h-bld','Drag to turn the building'),keyboard:false}).addTo(layer);
@@ -605,7 +619,7 @@ function drawBuilding(s,c,fp){const B=placeBuilding(s,c,fp),bc=ok=>ok?(B.flags.l
  rt.on('drag',e=>{const ll=e.target.getLatLng();cur={c:cur.c,t:turf.bearing(cur.c,[ll.lng,ll.lat])};redraw()}).on('dragend',commit)}
 function buildingHTML(s){const B=s.bfp;if(!B)return'';const c=cfg(),y=B.env.y,z=s.cons?.zone;
  const st=!B.ok?(B.manual?'The building is outside the envelope.':'The footprint doesn’t fit inside the envelope.'):B.flags.length?'It fits the envelope, but check zoning below.':'It fits inside the envelope.';
- return `<div class="lay"><p><b>Building:</b> ${B.units} unit${B.units>1?'s':''} × ${fmt(c.flr)} sf ÷ ${c.stories} stor${c.stories>1?'ies':'y'} = ${fmt(B.area)} sf footprint (${fmt(B.L)} × ${fmt(B.W)} ft), ${B.manual?'placed by hand':'placed automatically near the street'}. ${st}</p>
+ return `<div class="lay"><p><b>Building:</b> ${progTxt(B.prog,c)}; ${fmt(B.L)} × ${fmt(B.W)} ft, ${B.manual?'placed by hand':'placed automatically near the street'}. ${st}</p>
  <p class="note">Envelope: ${z?`zone ${esc(z.ZoneAlias||z.ZONECLASS||'')}${z.TownName?' ('+esc(z.TownName)+')':''}`:'zoning not found'}; front ${fmt(y.f)} ft, side ${fmt(y.s)} ft, rear ${fmt(y.r)} ft${y.edited?' (some set for this parcel)':y.known?'':' (defaults: no yards recorded)'}${B.env.unknownStreet?'; street side unknown (? tags), so the largest yard is used there':''}${B.env.edgesEdited?'; lot line roles set by hand':''}; wetland soils + ${c.wetBuf} ft; watercourses + ${c.waterBuf} ft; ${c.sepB} ft from the septic beds. Coverage ${B.covPct==null?'—':fmt(B.covPct,1)+'%'}.${B.env.bad?` ${B.env.bad} offset shape${B.env.bad>1?'s':''} couldn’t be applied, so check the envelope by eye.`:''} Drag the square handle to move the building.</p>
  ${B.flags.length?`<ul class="flags">${B.flags.map(f=>`<li>${esc(f[0].toUpperCase()+f.slice(1))}</li>`).join('')}</ul>`:''}
  <p class="note" style="margin-top:8px"><b>This parcel's yards</b> (edit for flag lots and other odd parcels; leave blank to use zoning or the default):</p>
@@ -747,7 +761,7 @@ function reportSheet(s,r,c,n,N){const sewer=r?r.st==='sewer':s.d.sewer===true,ne
   `Vertical: leaching bottom ${c.bottomIn}" below grade; ${r?r.k.sep:(q>=2000?24:18)}" to seasonal high groundwater; 48" to ledge.`,
   r?`Soil (SSURGO): ${esc(s.evalOn||'—')}; NRCS septic rating ${esc(d.septic||'not rated')}; water table ${d.wt_in==null?'>79':fmt(k.wt)}"; ledge ${d.rock_in==null?'>79':fmt(k.rk)}".`:'Soil not yet looked up: layout uses the lot-line setback only.',
   ...(r?r.flags.map(f=>'NOT FEASIBLE: '+f):[]),...(r?r.soft:[]),
-  `Building: ${B.units} unit${B.units>1?'s':''} × ${fmt(c.flr)} sf ÷ ${c.stories} stories = ${fmt(B.area)} sf footprint (${fmt(B.L)}' × ${fmt(B.W)}'), coverage ${B.covPct==null?'—':fmt(B.covPct,1)+'%'}; ${B.ok?'inside the building envelope':'does NOT fit the building envelope'}.`,
+  `Building: ${progTxt(B.prog,c)}; ${fmt(B.L)}' × ${fmt(B.W)}', about ${B.prog.ht}' tall, coverage ${B.covPct==null?'—':fmt(B.covPct,1)+'%'}; ${B.ok?'inside the building envelope':'does NOT fit the building envelope'}.`,
   `Zoning: ${con.zone?`${esc(con.zone.ZoneAlias||con.zone.ZONECLASS||'')} (${esc(con.zone.TownName||'')})`:'district not found'}; yards front ${fmt(B.env.y.f)}', side ${fmt(B.env.y.s)}', rear ${fmt(B.env.y.r)}'${B.env.y.edited?' (set for this parcel: '+['f','s','r'].filter(k=>B.env.y.src[k]==='parcel').map(k=>({f:'front',s:'side',r:'rear'})[k]).join(', ')+')':B.env.y.known?'':' (defaults)'}${B.env.unknownStreet?'; street side unknown, largest yard used there':''}${B.env.edgesEdited?'; lot line roles (front/side/rear) set by hand':''}.`,
   ...B.flags.map(f=>'ZONING: '+f[0].toUpperCase()+f.slice(1)+'.'),
   ...(onBld?['A bed is drawn over an existing building, assumed to be removed.']:[]),...(inN?['A bed is inside an NDDB area: NDDB review needed.']:[])];
@@ -774,7 +788,7 @@ function reportCover(rows,c,N){const q=flow(c);
  <li>Horizontal offsets kept: lot line ${c.setback} ft, wetland soils ${c.wetBuf} ft, watercourses ${c.waterBuf} ft. Automatic placement also avoids buildings and NDDB areas. Wells, slopes, foundations and drains are not checked.</li>
  <li>Vertical: leaching bottom ${c.bottomIn} in below grade; 18 in to seasonal high groundwater (24 in at 2,000 gpd and up, coastal or very permeable soils); 48 in to ledge.</li>
  <li>Review path by design flow: under 2,000 gpd local health; 2,000–7,500 gpd DPH; over 7,500 gpd DEEP.</li>
- <li>Building: ${fmt(c.flr)} sf per unit over ${c.stories} stories; envelope = zoning front, side and rear yards (SECOG zoning; ${c.ydef.f}/${c.ydef.s}/${c.ydef.r} ft where none recorded; some parcels set by hand, noted on their sheets), wetland and watercourse offsets, and ${c.sepB} ft from the septic beds (DPH: 25 ft from foundation drains upslope or beside, 50 ft downslope). The street side is the lot edge with no neighbouring parcel.</li></ul>
+ <li>Building: ${fmt(c.flr)} sf units, ${c.upl?fmt(c.upl)+' per level':c.stories+' levels'}, ${c.stairs} stair core${c.stairs===1?'':'s'} of ${fmt(c.stairSf)} sf, ${fmt(c.circ)}% corridors and walls${c.elev?', elevator':''}; 11 ft a level for height; envelope = zoning front, side and rear yards (SECOG zoning; ${c.ydef.f}/${c.ydef.s}/${c.ydef.r} ft where none recorded; some parcels set by hand, noted on their sheets), wetland and watercourse offsets, and ${c.sepB} ft from the septic beds (DPH: 25 ft from foundation drains upslope or beside, 50 ft downslope). The street side is the lot edge with no neighbouring parcel.</li></ul>
  <h3>Data sources</h3><ul class="src"><li>Soils: USDA NRCS SSURGO via Soil Data Access</li><li>Sewer service areas, NDDB areas, Coastal Boundary, Connecticut Hydrography Set (1:24,000): CT DEEP</li>
  <li>Building footprints: CT 2D Building Footprints (2023 LiDAR)</li><li>Parcels: SECOG Tax Parcels; CT CAMA and Parcel Layer outside the region</li></ul>
  <p class="disc">Planning screen only, not for construction. Results come from statewide GIS data and assumptions above, not site investigation.</p></div>
