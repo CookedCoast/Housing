@@ -153,8 +153,10 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
  <div class="legend">
   <span><i class="dot s-sewer"></i>Sewer available</span><span><i class="dot s-ok"></i>Septic feasible</span>
   <span><i class="dot s-warn"></i>Septic constrained</span><span><i class="dot s-bad"></i>Not feasible</span><span><i class="dot s-pend"></i>Not yet screened</span>
+  <span><i class="dot" style="background:var(--ok)"></i>Septic layout, selected parcel (solid primary, light reserve; red = doesn’t fit)</span><span><i class="dot" style="border:2px dashed var(--navy)"></i>Usable land after offsets</span>
   <label class="chk" style="margin-left:auto"><input type="checkbox" id="pl" checked> SECOG parcel lines (zoom in to see)</label>
  </div>
+ <p class="note">The septic layout is sized from the design flow and the footprint per 150 gpd assumption, drawn as two 3:1 strips (primary and 100% reserve) and placed on the best upland soil that fits. It has no slope data, so treat it as a planning picture, not a design.</p>
 </section>
 </div></main>
 
@@ -239,7 +241,7 @@ $('weights').innerHTML=Object.keys(W_DEF).map(k=>`<div class="wt"><span>${W_LBL[
 /* ---------- map ---------- */
 let map=null,layer=null;
 if(hasL){map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41.45,-72.1],10);
- L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:'Basemap © Esri'}).addTo(map);
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:16,attribution:'Basemap © Esri'}).addTo(map);
  // SECOG parcel lines under the site shapes; not clickable, so clicks reach the map.
  map.createPane('parcels').style.cssText='z-index:350;pointer-events:none';
  const plines=L.esri?L.esri.featureLayer({url:SECOG_PARCELS,where:"Parcel_Type <> '6'",fields:['OBJECTID'],minZoom:15,simplifyFactor:.2,precision:6,interactive:false,
@@ -339,8 +341,9 @@ WHERE P.mupolygongeo.STIntersects(${A})=1`;
 function isWet(r){return /poorly/i.test(r.drclassdcd||'')&&!/somewhat poorly/i.test(r.drclassdcd||'')||['Occasional','Frequent','Very frequent'].includes(r.flodfreqdcd)}
 function soilSummary(s,rows){const c=cfg();const mu={};const wetPolys=[];
  for(const r of rows){const polys=parseWKT(r.wkt||'');let a=0;
-  for(const p of polys){const f=turf.polygon(p);a+=turf.area(f);if(isWet(r))wetPolys.push(f)}
-  const m=mu[r.mukey]||(mu[r.mukey]={...r,area:0});m.area+=a}
+  const m=mu[r.mukey]||(mu[r.mukey]={...r,area:0,polys:[]});
+  for(const p of polys){const f=turf.polygon(p);a+=turf.area(f);m.polys.push(f);if(isWet(r))wetPolys.push(f)}
+  m.area+=a}
  const list=Object.values(mu);const tot=list.reduce((x,m)=>x+m.area,0)||1;list.forEach(m=>m.share=m.area/tot);
  s.soils=list.sort((a,b)=>b.share-a.share);
  const d=s.d;
@@ -354,11 +357,29 @@ function soilSummary(s,rows){const c=cfg();const mu={};const wetPolys=[];
   if(d.ksat_min===undefined)d.ksat_min=num(pick.ksat_min);if(d.ksat_max===undefined)d.ksat_max=num(pick.ksat_max);
   if(d.wt_in===undefined)d.wt_in=pick.wtdepannmin==null?null:pick.wtdepannmin/2.54;
   if(d.rock_in===undefined)d.rock_in=pick.brockdepmin==null?null:pick.brockdepmin/2.54;
-  s.noUpland=!cand}
- if(d.usable_sf===undefined){try{let f=turf.buffer(s.f,-c.setback,{units:'feet'});
-   if(f&&wetPolys.length){let wet=wetPolys.map(p=>turf.buffer(p,c.wetBuf,{units:'feet'})).reduce((a,b)=>a?turf.union(a,b):b,null);
-    f=wet?turf.difference(f,wet):f}
-   d.usable_sf=f?turf.area(f)*M2SF:0}catch(e){d.usable_sf=s.areaSf?s.areaSf*(1-d.wetland_pct/100):null}}}
+  s.noUpland=!cand;s.bestPolys=cand?pick.polys:[]}
+ s.wetPolys=wetPolys}
+// Usable land = parcel shrunk by the lot-line setback, minus wetland soils grown by the wetland offset. Recomputed when either changes.
+function usableGeom(s,c){const k=c.setback+'|'+c.wetBuf;if(s.ug&&s.ug.k===k)return s.ug.f;let f=null;
+ try{f=c.setback>0?turf.buffer(s.f,-c.setback,{units:'feet'}):s.f;
+  if(f&&s.wetPolys&&s.wetPolys.length){const wet=s.wetPolys.map(p=>c.wetBuf>0?turf.buffer(p,c.wetBuf,{units:'feet'}):p).reduce((a,b)=>a?turf.union(a,b):b,null);f=wet?turf.difference(f,wet):f}}catch(e){f=null}
+ s.ug={k,f};return f}
+// Septic footprint (primary + 100% reserve) as two side-by-side strips, 3:1 overall, placed where it fits inside the usable land.
+function placeSeptic(s,c,need){const k=[c.setback,c.wetBuf,Math.round(need)].join('|');if(s.fp&&s.fp.k===k)return s.fp;
+ const u=usableGeom(s,c);const W=Math.sqrt(need/M2SF/3)*3.28084,L=3*W;  // feet
+ const pt=(o,a,b,t)=>turf.destination(turf.destination(o,a,t,{units:'feet'}),b,t+90,{units:'feet'}).geometry.coordinates;
+ const rect=(o,t,b0,b1)=>{const r=[pt(o,-L/2,b0,t),pt(o,L/2,b0,t),pt(o,L/2,b1,t),pt(o,-L/2,b1,t)];return turf.polygon([[...r,r[0]]])};
+ const res={k,u,L,W,fits:false};const ctr=u?turf.pointOnFeature(u):turf.pointOnFeature(s.f);
+ if(u&&turf.area(u)*M2SF>=need){const [x0,y0,x1,y1]=turf.bbox(u);const step=Math.max((x1-x0),(y1-y0))/18;
+  const inside=g=>turf.booleanPointInPolygon(g,u),best=g=>(s.bestPolys||[]).some(b=>turf.booleanPointInPolygon(g,b));
+  const pts=[];for(let x=x0;x<=x1;x+=step)for(let y=y0;y<=y1;y+=step){const g=turf.point([x,y]);if(inside(g))pts.push({g,b:best(g)?0:1,d:turf.distance(g,ctr)})}
+  pts.sort((a,b)=>a.b-b.b||a.d-b.d);
+  outer:for(const {g} of [{g:ctr},...pts])for(const t of [0,45,90,135]){const full=rect(g,t,-W/2,W/2);
+   if(!full.geometry.coordinates[0].slice(0,4).every(q=>inside(turf.point(q))))continue;
+   const out=turf.difference(full,u);if(out&&turf.area(out)*M2SF>need*0.005)continue;
+   Object.assign(res,{fits:true,prim:rect(g,t,-W/2,0),resv:rect(g,t,0,W/2)});break outer}}
+ if(!res.fits)Object.assign(res,{prim:rect(ctr,0,-W/2,0),resv:rect(ctr,0,0,W/2)});
+ s.fp=res;return res}
 async function runAll(){const btn=$('run');btn.disabled=true;const todo=S.sites.filter(s=>s.st!=='done');let n=0;
  const work=async()=>{while(todo.length){const s=todo.shift();s.st='busy';try{await lookup(s);s.st='done'}catch(e){s.st='err';s.err=e.message}
   n++;$('runNote').textContent=`Screened ${n} site${n>1?'s':''}…`;update()}};
@@ -375,7 +396,7 @@ function critScores(d,c,q,coastal){const rate={'not limited':100,'somewhat limit
  return{soil,gw:d.wt_in==null?100:margin(0,gm),rock:d.rock_in==null?100:margin(0,rm),gm,rm,sep,wt,rk,fast}}
 function score(s){const c=cfg(),q=flow(c),d=s.d;const k=critScores(d,c,q,d.coastal);
  const wet=d.wetland_pct??0;let eco=clamp(100-wet);if(d.nddb)eco=clamp(eco-35);
- const need=q/150*c.fp;const usable=d.usable_sf??(s.areaSf!=null?s.areaSf*(1-wet/100)-0:null);const ratio=usable==null?null:usable/need;
+ const need=q/150*c.fp;const ug=d.usable_sf==null&&s.wetPolys?usableGeom(s,c):null;const usable=d.usable_sf??(ug?turf.area(ug)*M2SF:s.wetPolys?0:s.areaSf!=null?s.areaSf*(1-wet/100):null);const ratio=usable==null?null:usable/need;
  const off=ratio==null?50:ratio>=2?100:ratio>=1?60+40*(ratio-1):60*Math.max(0,ratio);
  const coast=d.coastal?45:100;
  const sc={soil:k.soil,gw:k.gw,rock:k.rock,eco,off,coast};
@@ -414,7 +435,12 @@ function update(refit){renderFlow();Object.keys(W_DEF).forEach(k=>{S.w[k]=+$('w_
   <td class="n score">${r?fmt(r.total):'—'}</td><td>${bar(r?.sc.soil)}</td><td>${bar(r?.sc.gw)}</td><td>${bar(r?.sc.rock)}</td><td>${bar(r?.sc.eco)}</td><td>${bar(r?.sc.off)}</td><td>${bar(r?.sc.coast)}</td>
   <td>${r?(r.st==='sewer'?'Local WPCA':path(r.q).k):''}</td></tr>`}).join(''):`<tr><td colspan="11" class="empty">${S.sites.length?'Every site is hidden by the “not feasible” filter.':'Load parcels or the sample sites to start.'}</td></tr>`;
  if(layer){layer.clearLayers();for(const {s,r} of R){const st=s.st==='err'?'bad':r?r.st:'pend';const col=cssv(COL[st]);
-  L.geoJSON(s.f,{style:{color:col,weight:S.sel===s.id?4:2,fillColor:col,fillOpacity:S.sel===s.id?.45:.3}}).bindTooltip(`${esc(s.name)} · ${ST_TXT[st]}${r?' · '+fmt(r.total):''}`).on('click',()=>select(s.id)).addTo(layer);if(hasTurf){const c=turf.centroid(s.f).geometry.coordinates;L.circleMarker([c[1],c[0]],{radius:S.sel===s.id?9:6,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).bindTooltip(esc(s.name)).on('click',()=>select(s.id)).addTo(layer)}}
+  L.geoJSON(s.f,{style:{color:col,weight:S.sel===s.id?4:2,fillColor:col,fillOpacity:S.sel===s.id?.12:.3}}).bindTooltip(`${esc(s.name)} · ${ST_TXT[st]}${r?' · '+fmt(r.total):''}`).on('click',()=>select(s.id)).addTo(layer);if(hasTurf&&S.sel!==s.id){const c=turf.centroid(s.f).geometry.coordinates;L.circleMarker([c[1],c[0]],{radius:S.sel===s.id?9:6,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).bindTooltip(esc(s.name)).on('click',()=>select(s.id)).addTo(layer)}}
+  const sel=R.find(x=>x.s.id===S.sel);
+  if(sel&&sel.r&&sel.r.st!=='sewer'&&hasTurf){const fp=placeSeptic(sel.s,c,sel.r.need),fc=cssv(fp.fits?'--ok':'--bad');
+   if(fp.u)L.geoJSON(fp.u,{style:{color:cssv('--navy'),weight:1.5,dashArray:'5 4',fill:false},interactive:false}).addTo(layer);
+   L.geoJSON(fp.prim,{style:{color:fc,weight:2,fillColor:fc,fillOpacity:.75}}).bindTooltip(`Primary leaching area · ${fmt(sel.r.need/2)} sf`).addTo(layer);
+   L.geoJSON(fp.resv,{style:{color:fc,weight:2,fillColor:fc,fillOpacity:.3,dashArray:'4 3'}}).bindTooltip(`Reserve area · ${fmt(sel.r.need/2)} sf`).addTo(layer)}
   if(refit)fit()}
  renderDetail()}
 function fit(){if(layer&&layer.getLayers().length)map.fitBounds(layer.getBounds(),{padding:[30,30],maxZoom:17})}
@@ -431,7 +457,7 @@ function renderDetail(){const s=S.sites.find(x=>x.id===S.sel);if(!s){$('detail')
   ['Groundwater',r.sc.gw,`Seasonal high water ${d.wt_in==null?'deeper than 79':fmt(k.wt)} in. With an ${c.bottomIn} in leaching bottom and ${k.sep} in of separation, the margin is ${fmt(k.gm)} in.`],
   ['Bedrock',r.sc.rock,`Depth to rock ${d.rock_in==null?'deeper than 79':fmt(k.rk)} in. With 48 in of required separation, the margin is ${fmt(k.rm)} in.`],
   ['Wetlands / NDDB',r.sc.eco,`${fmt(d.wetland_pct??0)}% wetland soils. ${d.nddb?'Overlaps an NDDB area.':'No NDDB overlap.'}`],
-  ['DEEP / DPH offsets',r.sc.off,`Usable ${fmt(r.usable)} sf vs ${fmt(r.need)} sf needed (${r.ratio==null?'—':fmt(r.ratio,2)+'×'}). Parcel ${fmt(s.areaSf)} sf.`],
+  ['DEEP / DPH offsets',r.sc.off,`Usable ${fmt(r.usable)} sf vs ${fmt(r.need)} sf needed (${r.ratio==null?'—':fmt(r.ratio,2)+'×'}). Parcel ${fmt(s.areaSf)} sf.`+(r.st!=='sewer'&&s.fp?` Septic layout drawn at ${fmt(s.fp.L)} × ${fmt(s.fp.W)} ft (primary + reserve): ${s.fp.fits?'it fits inside the usable land.':'it doesn’t fit inside the usable land at this size.'}`:'')],
   ['Coastal zone',r.sc.coast,d.coastal?'Inside the CT Coastal Boundary.':'Outside the Coastal Boundary.']];
  $('detail').innerHTML=`<h2 style="margin-top:18px">${esc(s.name)} <span class="pill s-${r.st}">${ST_TXT[r.st]}</span></h2>
  <p class="note">${fmt(r.q)} gpd · ${r.st==='sewer'?'Sewer: '+esc(d.sewerTxt||'inside a connected sewer service area')+'. Confirm capacity and allocation with the WPCA. Septic scores are shown for reference.':esc(path(r.q).t)}</p>
