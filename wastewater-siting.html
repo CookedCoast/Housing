@@ -188,7 +188,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
  <div class="card">
   <div class="btns" style="justify-content:space-between;align-items:center">
    <h2 style="margin:0">Ranked sites</h2>
-   <div class="btns"><button id="copyCsv">Copy results CSV</button><button id="dlGeo">Download GeoJSON</button></div>
+   <div class="btns"><button id="report" class="pri">Report (print / PDF)</button><button id="copyCsv">Copy results CSV</button><button id="dlGeo">Download GeoJSON</button></div>
   </div>
   <p class="note" id="sampleNote" hidden>Sample sites are invented to show how scoring works. Their soil and constraint values are not real.</p>
   <div class="scroll"><table class="stack" id="tbl">
@@ -544,7 +544,7 @@ function update(refit){renderFlow();Object.keys(W_DEF).forEach(k=>{S.w[k]=+$('w_
 function fit(){if(layer&&layer.getLayers().length)map.fitBounds(layer.getBounds(),{padding:[30,30],maxZoom:17})}
 function select(id,scroll=true){S.sel=id;const cs=S.sites.find(x=>x.id===id);if(cs)fetchCons(cs);update();const f=S.sites.find(s=>s.id===id);if(f&&layer)map.fitBounds(L.geoJSON(f.f).getBounds(),{maxZoom:17,padding:[40,40]});
  if(scroll)$('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'nearest'})}
-$('detail').addEventListener('click',e=>{if(e.target.id!=='autoPlace')return;const s=S.sites.find(x=>x.id===S.sel);if(s){s.manual=null;s.fp=null;update()}});
+$('detail').addEventListener('click',e=>{if(e.target.id==='reportOne'){const s=S.sites.find(x=>x.id===S.sel);if(s)openReport([s]);return}if(e.target.id!=='autoPlace')return;const s=S.sites.find(x=>x.id===S.sel);if(s){s.manual=null;s.fp=null;update()}});
 $('rows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)select(tr.dataset.id)});
 $('rows').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-id]');if(tr)select(tr.dataset.id)}});
 function layoutHTML(s){const fp=s.fp;if(!fp)return'';const n=fp.beds.length,warn=[...new Set(fp.beds.flatMap(b=>b.warn))];
@@ -553,7 +553,7 @@ function layoutHTML(s){const fp=s.fp;if(!fp)return'';const n=fp.beds.length,warn
  return `<div class="lay"><p><b>Septic layout:</b> ${n} bed${n>1?'s':''}, each ${fmt(fp.L)} × ${fmt(fp.W)} ft (primary + reserve, ${fp.r}:1), ${fp.manual?'placed by hand':'placed automatically'}. ${st}</p>
  <p class="note">Kept out: ${cfg().setback} ft lot-line setback, wetland soils + ${cfg().wetBuf} ft${s.wetPolys?'':' (after lookups)'}, watercourses + ${cfg().waterBuf} ft${s.cons?(s.cons.waterOk?'':' (watercourse layer didn’t load)'):' (after lookups)'}. Automatic placement also avoids buildings and NDDB areas. Drag the dark handle to move a bed and the ↻ handle to turn it.</p>
  ${ok.length?`<p class="note">Suitability: ${fmt(100*good/ok.length)}% of the usable land scores 70 or better (green); the layout sits on cells averaging ${fmt(fp.beds.reduce((a,b)=>a+sg.at(...b.c),0)/fp.beds.length)}.</p>`:''}
- ${fp.manual?'<button id="autoPlace" type="button">Place automatically</button>':''}</div>`}
+ <div class="btns">${fp.manual?'<button id="autoPlace" type="button">Place automatically</button>':''}<button id="reportOne" type="button">Report for this parcel</button></div></div>`}
 function renderDetail(){const s=S.sites.find(x=>x.id===S.sel);if(!s){$('detail').innerHTML='';return}
  if(s.st==='err'){$('detail').innerHTML=`<p class="note">Lookup failed for ${esc(s.name)}: ${esc(s.err)}</p>`;return}
  if(!ready(s)){$('detail').innerHTML=`<p class="note">${esc(s.name)} hasn't been screened yet. Run the GIS lookups or supply attributes. Until then the layout on the map leaves out wetland soils.</p>${layoutHTML(s)}`;return}
@@ -574,11 +574,137 @@ function renderDetail(){const s=S.sites.find(x=>x.id===S.sel);if(!s){$('detail')
  ${s.soils?`<details style="margin-top:10px"><summary>Soil map units on this parcel</summary><div class="scroll"><table><thead><tr><th>Map unit</th><th class="n">Share</th><th>Drainage</th><th class="n">Water table, in</th><th class="n">Rock, in</th><th>Septic rating</th></tr></thead><tbody>
   ${s.soils.map(m=>`<tr><td>${esc(m.muname)}</td><td class="n">${fmt(m.share*100)}%</td><td>${esc(m.drclassdcd||'—')}</td><td class="n">${m.wtdepannmin==null?'>79':fmt(m.wtdepannmin/2.54)}</td><td class="n">${m.brockdepmin==null?'>79':fmt(m.brockdepmin/2.54)}</td><td>${esc(m.septic||'—')}</td></tr>`).join('')}</tbody></table></div></details>`:''}`}
 
+/* ---------- report: engineering-style plan sheets ---------- */
+// One cover sheet, then a letter-landscape sheet per parcel. The plan is drawn at a standard engineering scale
+// (1" = 20', 30', 40', 50' ...) so it measures true when printed at 100%.
+const FTDEG=364000;  // feet per degree of latitude (shortcut: fine at parcel scale in CT)
+const SCALES=[10,20,30,40,50,60,80,100,150,200,300,400,500,600,800,1000,1500,2000];
+function lines(f){if(!f)return[];const g=f.geometry||f;if(/Line/.test(g.type))return turf.flatten(f.geometry?f:turf.feature(g)).features;
+ try{return turf.flatten(turf.polygonToLine(f.geometry?f:turf.feature(g))).features}catch(e){return[]}}
+// Shortest gap from a bed to any of the given lines: sample the bed's corners and edge midpoints.
+function gap(bed,ls){const r=bed.full.geometry.coordinates[0],pts=[];for(let i=0;i<4;i++){pts.push(r[i]);pts.push([(r[i][0]+r[i+1][0])/2,(r[i][1]+r[i+1][1])/2])}
+ let best=null;for(const l of ls)for(const p of pts){const n=turf.nearestPointOnLine(l,p,{units:'feet'});if(!best||n.properties.dist<best.d)best={d:n.properties.dist,a:p,b:n.geometry.coordinates}}return best}
+function sheetSVG(s,c,fp,U){const [x0,y0,x1,y1]=turf.bbox(s.f),lon0=(x0+x1)/2,lat0=(y0+y1)/2,kx=FTDEG*Math.cos(lat0*Math.PI/180);
+ const PW=690,PH=615,inNeed=Math.max((x1-x0)*kx/((PW-100)/96),(y1-y0)*FTDEG/((PH-90)/96));
+ const SC=SCALES.find(v=>v>=inNeed)||Math.ceil(inNeed/1000)*1000,k=96/SC;  // svg px per foot
+ const P=([lng,lat])=>[PW/2+(lng-lon0)*kx*k,PH/2-(lat-lat0)*FTDEG*k].map(v=>+v.toFixed(1));
+ const ring=r=>'M'+r.map(P).map(p=>p.join(' ')).join('L')+'Z';
+ const d=f=>{if(!f)return'';const g=f.geometry||f;const C=g.coordinates;switch(g.type){case'Polygon':return C.map(ring).join('');case'MultiPolygon':return C.flat().map(ring).join('');
+  case'LineString':return'M'+C.map(P).map(p=>p.join(' ')).join('L');case'MultiLineString':return C.map(l=>'M'+l.map(P).map(p=>p.join(' ')).join('L')).join('');default:return''}};
+ const out=[],T=(x,y,t,o={})=>`<text x="${x}" y="${y}" ${o.a?`transform="rotate(${o.a} ${x} ${y})"`:''} class="${o.cls||'lbl'}" text-anchor="${o.anchor||'middle'}">${esc(t)}</text>`;
+ const con=s.cons||{},water=con.water||[],bld=con.bld||[],nddb=con.nddb||[];
+ if(U.f)out.push(`<path d="${d(U.f)}" class="avail"/>`);
+ for(const w of s.wetPolys||[])out.push(`<path d="${d(w)}" class="wet"/>`);
+ for(const n of nddb)out.push(`<path d="${d(n)}" class="nddb"/>`);
+ for(const b of bld)out.push(`<path d="${d(b)}" class="bld"/>`);
+ for(const w of water)out.push(`<path d="${d(w)}" class="${/Polygon/.test(w.geometry.type)?'waterp':'waterl'}"/>`);
+ try{const sb=c.setback>0?turf.buffer(s.f,-c.setback,{units:'feet'}):null;if(sb)out.push(`<path d="${d(sb)}" class="setb"/>`)}catch(e){}
+ out.push(`<path d="${d(s.f)}" class="prop"/>`);
+ // dimension line between two plan points, text at the middle, kept upright
+ const dim=(a,b,txt,off=0)=>{let [ax,ay]=P(a),[bx,by]=P(b);const L=Math.hypot(bx-ax,by-ay)||1,nx=-(by-ay)/L*off,ny=(bx-ax)/L*off;
+  const A=[ax+nx,ay+ny],B=[bx+nx,by+ny];let ang=Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
+  const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;
+  return (off?`<line x1="${ax}" y1="${ay}" x2="${A[0]}" y2="${A[1]}" class="ext"/><line x1="${bx}" y1="${by}" x2="${B[0]}" y2="${B[1]}" class="ext"/>`:'')+
+   `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" class="dim" marker-start="url(#ar)" marker-end="url(#ar)"/>`+
+   `<text x="${mx}" y="${my-3}" transform="rotate(${ang.toFixed(1)} ${mx} ${my})" class="dimt" text-anchor="middle">${esc(txt)}</text>`};
+ if(fp){fp.beds.forEach((b,i)=>{out.push(`<path d="${d(b.prim)}" class="prim"/><path d="${d(b.resv)}" class="resv"/>`);
+   const r=b.full.geometry.coordinates[0];let a=b.t-90;  // bearing is clockwise from north, svg rotation from east
+   if(a>90)a-=180;if(a<-90)a+=180;
+   const cp=P(turf.centroid(b.prim).geometry.coordinates),cr=P(turf.centroid(b.resv).geometry.coordinates);
+   if(fp.W*k>=14){out.push(T(cp[0],cp[1]+3,`PRIMARY ${i+1}`,{a,cls:'bedt'}),T(cr[0],cr[1]+3,`RESERVE ${i+1}`,{a,cls:'bedt'}))}
+   if(i===0||fp.beds.length<=2){out.push(dim(r[0],r[1],`${fmt(fp.L)}'`,-16),dim(r[1],r[2],`${fmt(fp.W)}'`,-16))}});
+  // offset leaders from the beds to the nearest property line, watercourse, wetland soil and building
+  const leaders=[['PROP. LINE',lines(s.f)],['WATERCOURSE',water.flatMap(lines)],['WETLAND SOILS',(s.wetPolys||[]).flatMap(lines)],['EX. BLDG',bld.flatMap(lines)]];
+  for(const [name,ls] of leaders){if(!ls.length)continue;let g=null;for(const b of fp.beds){const x=gap(b,ls);if(x&&(!g||x.d<g.d))g=x}
+   if(g&&g.d>0.5&&g.d<600){const [ax,ay]=P(g.a),[bx,by]=P(g.b),L=Math.hypot(bx-ax,by-ay)||1,ux=(bx-ax)/L,uy=(by-ay)/L,tx=bx+ux*6,ty=by+uy*6+3;
+    out.push(`<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" class="dim" marker-start="url(#ar)" marker-end="url(#ar)"/>`,
+     `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" class="dimt lead" text-anchor="${Math.abs(ux)<.3?'middle':ux>0?'start':'end'}">${fmt(g.d)}' TO ${name}</text>`)}}}
+ // north arrow + graphic scale
+ const sb=[0,1,2].map(i=>`<rect x="${24+i*48}" y="${PH-30}" width="48" height="7" class="${i%2?'sbw':'sbb'}"/>`).join('');
+ out.push(`<g class="na"><path d="M${PW-40} 58 L${PW-30} 30 L${PW-20} 58 L${PW-30} 52Z"/><text x="${PW-30}" y="24" text-anchor="middle" class="nt">N</text></g>`,
+  `${sb}<text x="24" y="${PH-36}" class="sc">0</text><text x="${24+144}" y="${PH-36}" class="sc" text-anchor="middle">${fmt(SC*1.5)}'</text><text x="24" y="${PH-12}" class="sc">SCALE: 1" = ${SC}'</text>`);
+ return{svg:`<svg viewBox="0 0 ${PW} ${PH}" width="${(PW/96).toFixed(3)}in" height="${(PH/96).toFixed(3)}in" xmlns="http://www.w3.org/2000/svg">
+ <defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 2 L10 5 L0 8Z" fill="#111"/></marker>
+ <pattern id="hw" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#3d7f5f" stroke-width="1"/></pattern>
+ <pattern id="hb" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#555" stroke-width="1"/></pattern>
+ <pattern id="hr" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#1d5d3a" stroke-width=".7"/></pattern>
+ <clipPath id="cl"><rect x="0" y="0" width="${PW}" height="${PH}"/></clipPath></defs>
+ <g clip-path="url(#cl)">${out.join('\n')}</g></svg>`,SC}}
+function reportSheet(s,r,c,n,N){const sewer=r?r.st==='sewer':s.d.sewer===true,need=r?r.need:flow(c)/150*c.fp,q=flow(c),U=usableGeom(s,c);
+ const fp=sewer?null:placeSeptic(s,c,need),{svg,SC}=sheetSVG(s,c,fp,U),d=s.d,k=r?.k;
+ const gapOf=ls=>fp&&ls.length?fp.beds.map(b=>gap(b,ls)?.d).filter(x=>x!=null).reduce((a,b)=>Math.min(a,b),Infinity):null;
+ const con=s.cons||{};const off=[['Property line',c.setback,gapOf(lines(s.f)),1],['Wetland soils',c.wetBuf,gapOf((s.wetPolys||[]).flatMap(lines)),0],
+  ['Watercourse',c.waterBuf,gapOf((con.water||[]).flatMap(lines)),0]].filter(o=>o[2]!=null&&o[2]!==Infinity);
+ const onBld=fp&&fp.beds.some(b=>b.warn.includes('over an existing building')),inN=fp&&fp.beds.some(b=>b.warn.includes('inside an NDDB area'));
+ const p=s.props||{},id=[p.Parcel_ID&&('Parcel '+p.Parcel_ID),p.Town_Name].filter(Boolean).join(' · ');
+ const st=r?ST_TXT[r.st]:'Not screened';
+ const notes=[
+  `Design flow: ${S.type==='sf'?'1 unit':fmt(c.units)+' units'} × ${c.br} bedrooms × ${c.gpdBr} gpd = ${fmt(q)} gpd. Review: ${sewer?'local WPCA (sewer)':path(q).t}.`,
+  fp?`Septic area: ${fmt(q)}/150 × ${fmt(c.fp)} sf = ${fmt(need)} sf incl. 100% reserve, as ${fp.n} bed${fp.n>1?'s':''} of ${fmt(fp.L)}' × ${fmt(fp.W)}' (${fp.r}:1), ${fp.manual?'placed by hand':'placed automatically on the best-scoring land'}.`:'Inside a connected sewer service area: no on-site system drawn. Confirm capacity and allocation with the WPCA.',
+  `Vertical: leaching bottom ${c.bottomIn}" below grade; ${r?r.k.sep:(q>=2000?24:18)}" to seasonal high groundwater; 48" to ledge.`,
+  r?`Soil (SSURGO): ${esc(s.evalOn||'—')}; NRCS septic rating ${esc(d.septic||'not rated')}; water table ${d.wt_in==null?'>79':fmt(k.wt)}"; ledge ${d.rock_in==null?'>79':fmt(k.rk)}".`:'Soil not yet looked up: layout uses the lot-line setback only.',
+  ...(r?r.flags.map(f=>'NOT FEASIBLE: '+f):[]),...(r?r.soft:[]),
+  ...(onBld?['A bed is drawn over an existing building, assumed to be removed.']:[]),...(inN?['A bed is inside an NDDB area: NDDB review needed.']:[])];
+ return `<section class="sheet"><div class="plan">${svg}</div>
+ <aside class="side"><h3>Offsets</h3><table><tr><th>From beds to</th><th>Req'd</th><th>Provided</th></tr>
+ ${off.map(([n,req,got,pl])=>`<tr><td>${n}</td><td>${fmt(req)}'</td><td class="${got+0.5>=req?'ok':'no'}">${!pl&&got>250?'none within 250\'':fmt(got)+'\''}</td></tr>`).join('')||'<tr><td colspan="3">—</td></tr>'}</table>
+ <h3>Notes</h3><ol>${notes.map(x=>`<li>${x}</li>`).join('')}</ol>
+ <h3>Legend</h3><svg class="lg" viewBox="0 0 230 116" width="2.4in"><g class="lgk">
+  <line x1="4" y1="8" x2="40" y2="8" class="prop"/><text x="48" y="11">Property line</text><line x1="4" y1="24" x2="40" y2="24" class="setb"/><text x="48" y="27">Lot-line setback</text>
+  <rect x="4" y="34" width="36" height="10" class="avail"/><text x="48" y="43">Available area after offsets</text><rect x="4" y="50" width="36" height="10" class="prim"/><text x="48" y="59">Primary leaching area</text>
+  <rect x="4" y="66" width="36" height="10" class="resv"/><text x="48" y="75">Reserve area</text><rect x="4" y="82" width="36" height="10" class="wet"/><text x="48" y="91">Wetland soils</text>
+  <line x1="4" y1="104" x2="40" y2="104" class="waterl"/><text x="48" y="107">Watercourse</text><rect x="130" y="82" width="20" height="10" class="bld"/><text x="156" y="91">Building</text><rect x="130" y="98" width="20" height="10" class="nddb"/><text x="156" y="107">NDDB</text></g></svg></aside>
+ <footer class="tb"><div class="tb1"><b>SECOG</b><span>Southeastern Connecticut Council of Governments</span><span>Wastewater feasibility screening</span></div>
+ <div class="tb2"><b>${esc(s.name)}</b><span>${esc(id||' ')}</span><span>${fmt(s.areaSf)} sf (${fmt((s.areaSf||0)/43560,2)} ac) · ${esc(st)}${r?' · score '+fmt(r.total):''}</span></div>
+ <div class="tb3"><span>SCALE 1" = ${SC}'</span><span>${new Date().toLocaleDateString('en-US')}</span><span>SHEET ${n} OF ${N}</span></div>
+ <div class="tb4">PLANNING SCREEN ONLY. NOT FOR CONSTRUCTION. Based on GIS data, not field investigation. Deep test holes and percolation tests per the DPH Technical Standards are required before design.</div></footer></section>`}
+function reportCover(rows,c,N){const q=flow(c);
+ return `<section class="sheet cover"><div class="cv"><h1>Wastewater feasibility screening</h1><p class="sub">${S.type==='sf'?'Single-family':'Multifamily'}: ${S.type==='sf'?'1 unit':fmt(c.units)+' units'} × ${c.br} bedrooms · ${fmt(q)} gpd · ${esc(path(q).t)}</p>
+ <table class="sum"><tr><th>#</th><th>Parcel</th><th>Status</th><th>Score</th><th>Septic layout</th><th>Sheet</th></tr>
+ ${rows.map(({s,r},i)=>{const fp=s.fp,sew=r?r.st==='sewer':s.d.sewer===true;return `<tr><td>${i+1}</td><td>${esc(s.name)}</td><td>${r?ST_TXT[r.st]:'Not screened'}</td><td>${r?fmt(r.total):'—'}</td><td>${sew?'Sewer':fp?`${fp.n} × ${fmt(fp.L)}' × ${fmt(fp.W)}' · ${fp.fits?'fits':'does not fit'}`:'—'}</td><td>${i+2}</td></tr>`}).join('')}</table>
+ <h3>Assumptions</h3><ul>
+ <li>Planning flow ${c.gpdBr} gpd per bedroom; septic area ${fmt(c.fp)} sf per 150 gpd including a 100% reserve; beds kept 3:1 where they fit, split up to 8 beds and 10 ft apart (Septic beds: ${esc(c.beds)}).</li>
+ <li>Horizontal offsets kept: lot line ${c.setback} ft, wetland soils ${c.wetBuf} ft, watercourses ${c.waterBuf} ft. Automatic placement also avoids buildings and NDDB areas. Wells, slopes, foundations and drains are not checked.</li>
+ <li>Vertical: leaching bottom ${c.bottomIn} in below grade; 18 in to seasonal high groundwater (24 in at 2,000 gpd and up, coastal or very permeable soils); 48 in to ledge.</li>
+ <li>Review path by design flow: under 2,000 gpd local health; 2,000–7,500 gpd DPH; over 7,500 gpd DEEP.</li></ul>
+ <h3>Data sources</h3><ul class="src"><li>Soils: USDA NRCS SSURGO via Soil Data Access</li><li>Sewer service areas, NDDB areas, Coastal Boundary, Connecticut Hydrography Set (1:24,000): CT DEEP</li>
+ <li>Building footprints: CT 2D Building Footprints (2023 LiDAR)</li><li>Parcels: SECOG Tax Parcels; CT CAMA and Parcel Layer outside the region</li></ul>
+ <p class="disc">Planning screen only, not for construction. Results come from statewide GIS data and assumptions above, not site investigation.</p></div>
+ <footer class="tb"><div class="tb1"><b>SECOG</b><span>Southeastern Connecticut Council of Governments</span><span>Wastewater feasibility screening</span></div><div class="tb2"><b>Cover and summary</b><span>${rows.length} parcel${rows.length>1?'s':''}</span></div><div class="tb3"><span>${new Date().toLocaleDateString('en-US')}</span><span>SHEET 1 OF ${N}</span></div><div class="tb4">PLANNING SCREEN ONLY. NOT FOR CONSTRUCTION.</div></footer></section>`}
+const REPORT_CSS=`@page{size:11in 8.5in;margin:.35in}*{box-sizing:border-box}body{margin:0;background:#d9dde3;font:11px/1.35 "Archivo Narrow","Arial Narrow",Arial,sans-serif;color:#111}
+.bar{position:sticky;top:0;background:#20326e;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;font:14px "Golos Text",Arial,sans-serif;z-index:2}.bar button{font:inherit;padding:6px 14px;border:0;border-radius:4px;background:#76b053;color:#fff;cursor:pointer}
+.sheet{width:10.3in;height:7.8in;margin:16px auto;background:#fff;border:2px solid #111;display:grid;grid-template-columns:7.35in 2.95in;grid-template-rows:1fr 1.05in;page-break-after:always;break-after:page;overflow:hidden}
+.plan{border-right:1.5px solid #111;padding:6px;display:flex;align-items:center;justify-content:center}.side{padding:8px 10px;overflow:hidden}
+h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin:6px 0 4px;border-bottom:1px solid #111}ol,ul{margin:0;padding-left:16px}li{margin:2px 0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #111;padding:2px 4px;text-align:left}td.ok{font-weight:700}td.no{font-weight:700;color:#b3261e}
+.tb{grid-column:1/-1;border-top:2px solid #111;display:grid;grid-template-columns:2.2in 3.4in 1.6in 1fr}.tb>div{border-right:1.5px solid #111;padding:6px 8px;display:flex;flex-direction:column;gap:2px}.tb>div:last-child{border:0}
+.tb b{font-size:15px;color:#20326e}.tb1 b{font-size:20px;letter-spacing:.08em}.tb4{font-size:10px;font-weight:700}.tb3{font-weight:700}
+.cover{grid-template-columns:1fr}.cv{padding:22px 30px;overflow:hidden}.cv h1{font-size:28px;margin:0;text-transform:uppercase;color:#20326e;letter-spacing:.04em}.sub{font-size:14px;margin:4px 0 12px}
+.sum{font-size:11px;margin-bottom:8px}.sum th{background:#20326e;color:#fff}.disc{font-weight:700;margin-top:10px}
+.lbl{font-size:9px}.dimt{font-size:9px;font-weight:700;fill:#111}.lead{paint-order:stroke;stroke:#fff;stroke-width:3px}.bedt{font-size:8px;font-weight:700;fill:#1d5d3a;letter-spacing:.05em}.sc{font-size:9px;font-weight:700}.nt{font-size:12px;font-weight:700}
+.prop{fill:none;stroke:#111;stroke-width:2.4;stroke-dasharray:22 5 4 5}.setb{fill:none;stroke:#111;stroke-width:.8;stroke-dasharray:6 4}
+.avail{fill:#eef1f6;stroke:#9aa3b5;stroke-width:.6}.wet{fill:url(#hw);stroke:#3d7f5f;stroke-width:.8}.nddb{fill:none;stroke:#7a3fa0;stroke-width:1.2;stroke-dasharray:2 3}
+.bld{fill:url(#hb);stroke:#333;stroke-width:1}.waterl{fill:none;stroke:#1f73ae;stroke-width:2}.waterp{fill:#d6e8f6;stroke:#1f73ae;stroke-width:1}
+.prim{fill:#dfeedd;stroke:#1d5d3a;stroke-width:1.6}.resv{fill:url(#hr);stroke:#1d5d3a;stroke-width:1.2;stroke-dasharray:5 3}
+.dim{stroke:#111;stroke-width:.7}.ext{stroke:#111;stroke-width:.5}.na path{fill:#111}.sbb{fill:#111}.sbw{fill:#fff;stroke:#111;stroke-width:.8}
+.lg text{font-size:10px}.lg .wet{fill:#e6f0ea}.lg .bld{fill:#bbb}.lg .resv{fill:#eef6ec}
+@media print{body{background:#fff}.bar{display:none}.sheet{margin:0;border-width:1.5px}}`;
+async function openReport(sites){if(!sites.length)return;const btn=document.activeElement,w=window.open('','_blank');if(w)w.document.write('<p style="font:16px sans-serif;padding:20px">Building report…</p>');if(btn&&btn.tagName==='BUTTON'){btn.disabled=true;btn.dataset.t=btn.textContent;btn.textContent='Building report…'}
+ try{await Promise.all(sites.map(s=>fetchCons(s)));const c=cfg(),rows=sites.map(s=>({s,r:ready(s)?score(s):null})),N=rows.length+1;
+  const sheets=rows.map(({s,r},i)=>reportSheet(s,r,c,i+2,N)).join('');
+  const html=`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Wastewater feasibility screening report</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;700&family=Golos+Text:wght@500&display=swap" rel="stylesheet"><style>${REPORT_CSS}</style></head>
+<body><div class="bar">Wastewater feasibility screening · ${N} sheets, letter landscape. Print at 100% for true scale.<button onclick="print()">Print / Save as PDF</button></div>${reportCover(rows,c,N)}${sheets}</body></html>`;
+  if(w){w.document.open();w.document.write(html);w.document.close()}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='wastewater-screening-report.html';a.click()}}
+ finally{if(btn&&btn.dataset.t){btn.disabled=false;btn.textContent=btn.dataset.t}}}
+
 /* ---------- export ---------- */
 function rowsOut(){return ranked().map(({s,r},i)=>({rank:r?i+1:'',name:s.name,status:r?ST_TXT[r.st]:'Not screened',score:r?Math.round(r.total):'',
  soil:r?Math.round(r.sc.soil):'',groundwater:r?Math.round(r.sc.gw):'',bedrock:r?Math.round(r.sc.rock):'',wetland_nddb:r?Math.round(r.sc.eco):'',offsets:r?Math.round(r.sc.off):'',coastal:r?Math.round(r.sc.coast):'',
  design_gpd:r?r.q:'',review:r?(r.st==='sewer'?'WPCA':path(r.q).t):'',sewer:s.d.sewer??'',septic_rating:s.d.septic??'',ksat_min:s.d.ksat_min??'',wt_in:s.d.wt_in==null?'':Math.round(s.d.wt_in),rock_in:s.d.rock_in==null?'':Math.round(s.d.rock_in),
  wetland_pct:s.d.wetland_pct==null?'':Math.round(s.d.wetland_pct),nddb:s.d.nddb??'',coastal_zone:s.d.coastal??'',usable_sf:r?.usable==null?'':Math.round(r.usable),flags:r?[...r.flags,...r.soft].join('; '):''}))}
+$('report').addEventListener('click',()=>{const c=cfg();openReport(ranked().filter(x=>!(c.hideBad&&x.r?.st==='bad')).map(x=>x.s))});
 $('copyCsv').addEventListener('click',async()=>{const o=rowsOut();if(!o.length)return;const h=Object.keys(o[0]);
  const csv=[h.join(','),...o.map(x=>h.map(k=>`"${String(x[k]).replace(/"/g,'""')}"`).join(','))].join('\n');
  try{await navigator.clipboard.writeText(csv);$('copyCsv').textContent='Copied'}catch(e){$('copyCsv').textContent='Copy blocked'}setTimeout(()=>$('copyCsv').textContent='Copy results CSV',1800)});
