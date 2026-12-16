@@ -122,13 +122,14 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
  </fieldset>
 
  <fieldset><legend>Load parcels</legend>
+  <p class="note" style="margin:0">Click any parcel on the map to add it and see its septic layout.</p>
   <label>GeoJSON (WGS84) or CSV with lat/lon
    <input id="file" type="file" accept=".geojson,.json,.csv"></label>
   <div class="btns">
    <button id="demo">Load sample sites</button>
-   <button id="clickAdd" aria-pressed="false">Add parcel by map click</button>
+   <button id="clickAdd" aria-pressed="false">Add circle sites by click</button>
   </div>
-  <label>Fallback site size if no parcel is found (acres)<input id="clickAc" type="number" min="0.1" step="0.1" value="1"></label>
+  <label>Circle site size, where no parcel is mapped (acres)<input id="clickAc" type="number" min="0.1" step="0.1" value="1"></label>
   <button id="run" class="pri" disabled>Run GIS lookups</button>
   <span class="note" id="runNote"></span>
  </fieldset>
@@ -248,7 +249,7 @@ if(hasL){map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41
    renderer:L.canvas({pane:'parcels'}),style:()=>({color:'#222',weight:.7,opacity:.8,fill:false})}).addTo(map):null;
  $('pl').addEventListener('change',e=>plines&&(e.target.checked?plines.addTo(map):map.removeLayer(plines)));
  layer=L.featureGroup().addTo(map);
- map.on('click',async e=>{if(!S.clickMode||!hasTurf)return;const ll=[e.latlng.lng,e.latlng.lat];
+ map.on('click',async e=>{if(!hasTurf)return;/* any click picks the parcel under it */const ll=[e.latlng.lng,e.latlng.lat];
   if(S.live){try{const q=(url,fields)=>fetch(url+'/query',{method:'POST',body:new URLSearchParams({f:'geojson',geometry:ll.join(','),geometryType:'esriGeometryPoint',inSR:'4326',
      spatialRel:'esriSpatialRelIntersects',outFields:fields,outSR:'4326',geometryPrecision:'6',returnGeometry:'true'})}).then(r=>r.json()).then(j=>j.features||[]);
    // SECOG tax parcels first; the statewide CAMA layer covers clicks outside the region.
@@ -256,11 +257,12 @@ if(hasL){map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41
      .sort((a,b)=>(PRANK[a.properties.Parcel_Type]??9)-(PRANK[b.properties.Parcel_Type]??9))[0];
    if(!f)f=(await q(L_PARCEL,'Town_Name,Location,Parcel_ID,Land_Acres')).find(x=>x.geometry);
    if(f){const p=f.properties||{};const key=x=>x.Link||(x.Parcel_ID&&x.Town_Name?x.Town_Name+'|'+x.Parcel_ID:null);
-    if(key(p)&&S.sites.some(s=>key(s.props)===key(p)))return;
-    addSites([{name:[p.Location,p.Town_Name].filter(Boolean).join(', ')||'Parcel '+(p.Parcel_ID||''),geom:f.geometry,props:p}]);return}}catch(err){}}
+    const ex=key(p)&&S.sites.find(s=>key(s.props)===key(p));if(ex){select(ex.id,false);return}
+    addSites([{name:[p.Location,p.Town_Name].filter(Boolean).join(', ')||'Parcel '+(p.Parcel_ID||''),geom:f.geometry,props:p}]);select(S.sites.at(-1).id,false);return}}catch(err){}}
+  if(!S.clickMode)return;  // circle sites only when asked for, so stray clicks on water or roads add nothing
   const ac=Math.max(.1,num($('clickAc').value)||1);
   const r=Math.sqrt(ac*43560/Math.PI);const g=turf.circle(ll,r,{units:'feet',steps:24});
-  addSites([{name:'Clicked site '+(S.sites.length+1),geom:g.geometry,props:{}}]);});
+  addSites([{name:'Clicked site '+(S.sites.length+1),geom:g.geometry,props:{}}]);select(S.sites.at(-1).id,false);});
 }else{$('map').innerHTML='<p class="empty">Map library did not load.</p>'}
 const COL={sewer:'--sew',ok:'--ok',warn:'--warn',bad:'--bad',pend:'--mute'};
 const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()||'#888';
@@ -293,7 +295,7 @@ $('file').addEventListener('change',async e=>{const fl=e.target.files[0];if(!fl)
   else{const j=JSON.parse(t);const fs=j.type==='FeatureCollection'?j.features:j.type==='Feature'?[j]:[];
    const bad=fs.find(f=>{const c=JSON.stringify(f.geometry?.coordinates||[]).match(/-?\d+\.?\d*/);return c&&Math.abs(+c[0])>180});
    if(bad){$('runNote').textContent='Coordinates look projected. Re-export the GeoJSON in WGS84 (EPSG:4326).';return}
-   addSites(fs.map((f,i)=>{const p=f.properties||{};return{name:p.name||p.NAME||p.address||p.ADDRESS||p.PIN||p.pin||p.id||'Parcel '+(i+1),geom:f.geometry,props:p}}))}
+   addSites(fs.map((f,i)=>{const p=f.properties||{};return{name:p.name||p.NAME||p.address||p.ADDRESS||[p.Location,p.Town_Name].filter(Boolean).join(', ')||p.PIN||p.pin||p.id||'Parcel '+(i+1),geom:f.geometry,props:p}}))}
   fit()}catch(err){$('runNote').textContent='Could not read that file: '+err.message}});
 
 /* ---------- live lookups ---------- */
@@ -357,7 +359,7 @@ function soilSummary(s,rows){const c=cfg();const mu={};const wetPolys=[];
   if(d.ksat_min===undefined)d.ksat_min=num(pick.ksat_min);if(d.ksat_max===undefined)d.ksat_max=num(pick.ksat_max);
   if(d.wt_in===undefined)d.wt_in=pick.wtdepannmin==null?null:pick.wtdepannmin/2.54;
   if(d.rock_in===undefined)d.rock_in=pick.brockdepmin==null?null:pick.brockdepmin/2.54;
-  s.noUpland=!cand;s.bestPolys=cand?pick.polys:[]}
+  s.noUpland=!cand;s.bestPolys=cand?pick.polys:[];s.ug=s.fp=null}
  s.wetPolys=wetPolys}
 // Usable land = parcel shrunk by the lot-line setback, minus wetland soils grown by the wetland offset. Recomputed when either changes.
 function usableGeom(s,c){const k=c.setback+'|'+c.wetBuf;if(s.ug&&s.ug.k===k)return s.ug.f;let f=null;
@@ -435,22 +437,22 @@ function update(refit){renderFlow();Object.keys(W_DEF).forEach(k=>{S.w[k]=+$('w_
   <td class="n score">${r?fmt(r.total):'—'}</td><td>${bar(r?.sc.soil)}</td><td>${bar(r?.sc.gw)}</td><td>${bar(r?.sc.rock)}</td><td>${bar(r?.sc.eco)}</td><td>${bar(r?.sc.off)}</td><td>${bar(r?.sc.coast)}</td>
   <td>${r?(r.st==='sewer'?'Local WPCA':path(r.q).k):''}</td></tr>`}).join(''):`<tr><td colspan="11" class="empty">${S.sites.length?'Every site is hidden by the “not feasible” filter.':'Load parcels or the sample sites to start.'}</td></tr>`;
  if(layer){layer.clearLayers();for(const {s,r} of R){const st=s.st==='err'?'bad':r?r.st:'pend';const col=cssv(COL[st]);
-  L.geoJSON(s.f,{style:{color:col,weight:S.sel===s.id?4:2,fillColor:col,fillOpacity:S.sel===s.id?.12:.3}}).bindTooltip(`${esc(s.name)} · ${ST_TXT[st]}${r?' · '+fmt(r.total):''}`).on('click',()=>select(s.id)).addTo(layer);if(hasTurf&&S.sel!==s.id){const c=turf.centroid(s.f).geometry.coordinates;L.circleMarker([c[1],c[0]],{radius:S.sel===s.id?9:6,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).bindTooltip(esc(s.name)).on('click',()=>select(s.id)).addTo(layer)}}
+  L.geoJSON(s.f,{style:{color:col,weight:S.sel===s.id?4:2,fillColor:col,fillOpacity:S.sel===s.id?.12:.3}}).bindTooltip(`${esc(s.name)} · ${ST_TXT[st]}${r?' · '+fmt(r.total):''}`).on('click',()=>select(s.id,false)).addTo(layer);if(hasTurf&&S.sel!==s.id){const c=turf.centroid(s.f).geometry.coordinates;L.circleMarker([c[1],c[0]],{radius:S.sel===s.id?9:6,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).bindTooltip(esc(s.name)).on('click',()=>select(s.id,false)).addTo(layer)}}
   const sel=R.find(x=>x.s.id===S.sel);
-  if(sel&&sel.r&&sel.r.st!=='sewer'&&hasTurf){const fp=placeSeptic(sel.s,c,sel.r.need),fc=cssv(fp.fits?'--ok':'--bad');
+  if(sel&&hasTurf&&(sel.r?sel.r.st!=='sewer':sel.s.d.sewer!==true)){const need=sel.r?sel.r.need:flow(c)/150*c.fp,fp=placeSeptic(sel.s,c,need),fc=cssv(fp.fits?'--ok':'--bad');
    if(fp.u)L.geoJSON(fp.u,{style:{color:cssv('--navy'),weight:1.5,dashArray:'5 4',fill:false},interactive:false}).addTo(layer);
-   L.geoJSON(fp.prim,{style:{color:fc,weight:2,fillColor:fc,fillOpacity:.75}}).bindTooltip(`Primary leaching area · ${fmt(sel.r.need/2)} sf`).addTo(layer);
-   L.geoJSON(fp.resv,{style:{color:fc,weight:2,fillColor:fc,fillOpacity:.3,dashArray:'4 3'}}).bindTooltip(`Reserve area · ${fmt(sel.r.need/2)} sf`).addTo(layer)}
+   L.geoJSON(fp.prim,{style:{color:fc,weight:2,fillColor:fc,fillOpacity:.75}}).bindTooltip(`Primary leaching area · ${fmt(need/2)} sf`).addTo(layer);
+   L.geoJSON(fp.resv,{style:{color:fc,weight:2,fillColor:fc,fillOpacity:.3,dashArray:'4 3'}}).bindTooltip(`Reserve area · ${fmt(need/2)} sf`).addTo(layer)}
   if(refit)fit()}
  renderDetail()}
 function fit(){if(layer&&layer.getLayers().length)map.fitBounds(layer.getBounds(),{padding:[30,30],maxZoom:17})}
-function select(id){S.sel=id;update();const f=S.sites.find(s=>s.id===id);if(f&&layer)map.fitBounds(L.geoJSON(f.f).getBounds(),{maxZoom:17,padding:[40,40]});
- $('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'nearest'})}
+function select(id,scroll=true){S.sel=id;update();const f=S.sites.find(s=>s.id===id);if(f&&layer)map.fitBounds(L.geoJSON(f.f).getBounds(),{maxZoom:17,padding:[40,40]});
+ if(scroll)$('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'nearest'})}
 $('rows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)select(tr.dataset.id)});
 $('rows').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-id]');if(tr)select(tr.dataset.id)}});
 function renderDetail(){const s=S.sites.find(x=>x.id===S.sel);if(!s){$('detail').innerHTML='';return}
  if(s.st==='err'){$('detail').innerHTML=`<p class="note">Lookup failed for ${esc(s.name)}: ${esc(s.err)}</p>`;return}
- if(!ready(s)){$('detail').innerHTML=`<p class="note">${esc(s.name)} hasn't been screened yet. Run the GIS lookups or supply attributes.</p>`;return}
+ if(!ready(s)){$('detail').innerHTML=`<p class="note">${esc(s.name)} hasn't been screened yet. Run the GIS lookups or supply attributes.${s.fp?` The septic layout on the map (${fmt(s.fp.L)} × ${fmt(s.fp.W)} ft) uses only the lot-line setback until wetland soils are looked up.`:''}</p>`;return}
  const r=score(s),d=s.d,k=r.k,c=cfg();
  const crit=[
   ['Soil / permeability',r.sc.soil,`NRCS septic rating: ${esc(d.septic||'not rated')}. Ksat ${fmt(d.ksat_min,1)}–${fmt(d.ksat_max,1)} µm/s between 25 and 152 cm.`+(s.evalOn?` Evaluated on ${esc(s.evalOn)}.`:'')],
@@ -499,7 +501,7 @@ $('demo').addEventListener('click',()=>{addSites(SAMPLE.map(([n,lon,lat,ac,p])=>
 $('tSF').addEventListener('click',()=>setType('sf'));$('tMF').addEventListener('click',()=>setType('mf'));
 document.querySelectorAll('aside input:not([type=file])').forEach(i=>i.addEventListener('input',()=>update()));
 $('run').addEventListener('click',runAll);
-$('clickAdd').addEventListener('click',()=>{S.clickMode=!S.clickMode;$('clickAdd').setAttribute('aria-pressed',S.clickMode);$('clickAdd').textContent=S.clickMode?'Click the map to add…':'Add parcel by map click';if(map)map.getContainer().style.cursor=S.clickMode?'crosshair':''});
+$('clickAdd').addEventListener('click',()=>{S.clickMode=!S.clickMode;$('clickAdd').setAttribute('aria-pressed',S.clickMode);$('clickAdd').textContent=S.clickMode?'Click the map to add circles…':'Add circle sites by click';if(map)map.getContainer().style.cursor=S.clickMode?'crosshair':''});
 setType('sf');probe();
 }
 </script>
