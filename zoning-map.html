@@ -46,6 +46,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <select id="town" aria-label="Town"><option value="">All towns</option></select>
   <h2>District type</h2>
   <div id="cats"></div>
+  <label class="cat"><input type="checkbox" id="pl" checked>Parcel lines (zoom in to see)</label>
   <h2>Basemap</h2>
   <div class="seg" id="bm"><button data-b="streets" aria-pressed="true">Streets</button><button data-b="imagery" aria-pressed="false">Imagery</button></div>
   <p id="status">Loading zones…</p>
@@ -76,6 +77,12 @@ const style=f=>({color:'#333',weight:.6,fillColor:COL[f.properties.Zones_Gen]||C
 const layer=L.esri.featureLayer({url:URL_,simplifyFactor:.35,precision:6,style,
   fields:['OBJECTID','ZONECLASS','ZONEDESC','ZoneAlias','TownName','Zones_Gen','ZoneAcres','MinLotSizeAC','MinLotSizeSF','Max_Height_ft','FAR','Min_Frontage_ft','Min_Front_Yard_ft','Min_Side_Yard_ft','Min_Rear_Yard_ft','Max_Lot_CoverageBLDGs','Max_Lot_CoverageALLIMPV','MaxDensity_UnitsPerAC','Purpose','CorePurpose','AllowedUses','NoteableAllowedUses','SpecialNotes','SourceURL','Link','FileLink']
 }).addTo(map);
+// SECOG parcel lines drawn above the zoning fill; not clickable, so clicks reach the map.
+map.createPane('parcels').style.cssText='z-index:450;pointer-events:none';
+const parcels=L.esri.featureLayer({url:'https://services6.arcgis.com/c8bwOPjaFB6olbad/arcgis/rest/services/Tax_Parcels_SECOG_WFL1/FeatureServer/1',
+  where:"Parcel_Type <> '6'",fields:['OBJECTID'],minZoom:15,simplifyFactor:.2,precision:6,interactive:false,
+  renderer:L.canvas({pane:'parcels'}),style:()=>({color:'#222',weight:.7,opacity:.8,fill:false})}).addTo(map);
+$('pl').addEventListener('change',e=>e.target.checked?parcels.addTo(map):map.removeLayer(parcels));
 layer.on('loading',()=>$('status').textContent='Loading zones…');
 layer.on('load',()=>$('status').textContent='Live data from the zoning service.');
 layer.on('requesterror',e=>$('status').textContent='Could not reach the zoning service: '+(e.message||'error'));
