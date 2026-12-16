@@ -65,10 +65,10 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const q=s=>s.replace(/'/g,"''");
 const $=id=>document.getElementById(id);
 
-const map=L.map('map',{preferCanvas:true}).fitBounds([[41.25,-72.5],[41.75,-71.76]]);
+const map=L.map('map',{preferCanvas:true,maxZoom:20}).fitBounds([[41.25,-72.5],[41.75,-71.76]]);
 const base={
-  streets:L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:20,attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}),
-  imagery:L.esri.tiledMapLayer({url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',maxZoom:19})
+  streets:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:20,attribution:'Basemap &copy; Esri'}),
+  imagery:L.esri.tiledMapLayer({url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',maxNativeZoom:19,maxZoom:20})
 };
 base.streets.addTo(map);
 
@@ -140,7 +140,7 @@ function suggest(z,b,sewer,vacant){
     }else{
       if(small){v='check';why.push(lotNote)}
       if(b.floorArea)why.push(`About ${num(Math.round(b.floorArea))} sf of building allowed.`);
-      if(k==='mixed'&&sewer)why.push('Public sewer is available.');
+      if(k==='mixed'){if(sewer)why.push('Public sewer is available.');else{v='check';why.push('No public sewer mapped here, so the housing part depends on septic capacity.')}}
     }
     if(!why.length)why.push('Named in the zone type or purpose.');
     out.push({label,v,why:why.join(' ')});
@@ -180,7 +180,7 @@ async function analyze(ll){
     const b=z&&lotSF?buildout(z,lotSF):{};
     const sug=z?suggest(z,b,!!sw,vacant):[];
     const k=[[lotSF?num(lotSF/43560,' ac'):'–','Lot size'],[b.minLot?num(b.minLot/43560,' ac'):'Not in data','Zone minimum'],
-      [b.lots!=null?(b.lots>=1?b.lots:'Below min'):'–','Lots by area'],[sw?'Yes':'No','Public sewer']];
+      /^(Residential|Agricultural)$/.test(z?.Zones_Gen||'')?[b.lots!=null?(b.lots>=1?b.lots:'Below min'):'–','Lots by area']:[b.ratio!=null?(b.ratio>=1?'Yes':'No'):'–','Meets minimum'],[sw?'Yes':'No','Public sewer']];
     if(b.units!=null)k.push([b.units,'Max units']);
     if(b.floorArea)k.push([num(Math.round(b.floorArea)),'Floor area sf']);
     const regs=z?(link(z.FileLink,'Zoning regulations')||link(z.SourceURL,'Zoning regulations')):null;
