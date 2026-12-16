@@ -93,10 +93,13 @@ const num=(v,u='')=>v==null||v===''?null:Number(v).toLocaleString(undefined,{max
 const link=(v,t)=>/^https?:\/\//i.test(v||'')?`<a href="${esc(v)}" target="_blank" rel="noopener">${esc(t)}</a>`:null;
 
 // ---- parcel build-out ----
-const PARCELS='https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer/0';
+const PSVC='https://services6.arcgis.com/c8bwOPjaFB6olbad/arcgis/rest/services/Tax_Parcels_SECOG_WFL1/FeatureServer';
+const PARCELS=PSVC+'/1',CAMA=PSVC+'/4';  // SECOG parcels and their CAMA table (related on Link = parcel_link)
 const SEWER='https://services1.arcgis.com/FjPcSmEFuDYlIdKC/ArcGIS/rest/services/Connected_Sewer_Service_Areas/FeatureServer/0';
 const ZFIELDS='ZONECLASS,ZONEDESC,ZoneAlias,TownName,Zones_Gen,MinLotSizeAC,MinLotSizeSF,Max_Height_ft,FAR,MaxDensity_UnitsPerAC,Unit_Cap_onParcel,Min_Floor_Area_PerUnit_sf,Max_Lot_CoverageBLDGs,Max_Lot_CoverageALLIMPV,Min_Frontage_ft,Min_Front_Yard_ft,Min_Side_Yard_ft,Min_Rear_Yard_ft,Purpose,CorePurpose,AllowedUses,NoteableAllowedUses,SpecialNotes,TransitMiddle,FileLink,MapLink,SourceURL';
-const PFIELDS='Town_Name,Location,Parcel_ID,Parcel_Type,Land_Acres,Zone,State_Use_Description,Appraised_Land,Appraised_Building,Living_Area,Shape__Area';
+const PFIELDS='Town_Name,Location,Parcel_ID,Parcel_Type,Link,Acres_Gis';
+const CFIELDS='land_acres,state_use_description,appraised_building,parcel_frontage';
+const PRANK={'1':0,'2':1};  // where polygons stack, prefer the lot, then the condo; never a building footprint
 const post=(url,o)=>fetch(url+'/query',{method:'POST',body:new URLSearchParams({f:'json',returnGeometry:'false',spatialRel:'esriSpatialRelIntersects',inSR:'4326',...o})}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error.message);return j});
 const atPt=(url,ll,o)=>post(url,{geometry:`${ll.lng},${ll.lat}`,geometryType:'esriGeometryPoint',...o});
 const VERD={fits:['Fits','#2e8b57'],check:['Check','#d08a10'],no:['Unlikely','#b23b3b']};
@@ -173,14 +176,22 @@ async function analyze(ll){
       atPt(URL_,ll,{outFields:ZFIELDS}),
       atPt(SEWER,ll,{outFields:'TOWN,Sewers,SewerStatus,TreatmentFacility'}).catch(()=>({features:[]}))]);
     if(my!==seq)return;
-    const pf=(pj.features||[])[0],z=(zj.features||[])[0]?.attributes;
+    const pf=(pj.features||[]).filter(f=>f.properties.Parcel_Type!=='6')
+      .sort((a,b)=>(PRANK[a.properties.Parcel_Type]??9)-(PRANK[b.properties.Parcel_Type]??9))[0];
+    const z=(zj.features||[])[0]?.attributes;
     if(pf){hi=L.geoJSON(pf,{style:{color:'#1f73ae',weight:3,fill:false},interactive:false}).addTo(map)}
-    const p=pf?.properties||{};
+    const p={...pf?.properties};
+    if(p.Link){  // one parcel can have several CAMA records (condo units)
+      const c=((await post(CAMA,{where:`parcel_link='${q(p.Link)}'`,outFields:CFIELDS}).catch(()=>({}))).features||[]).map(f=>f.attributes);
+      if(my!==seq)return;
+      if(c.length){p.Land_Acres=c[0].land_acres;p.State_Use_Description=c[0].state_use_description;
+        p.Appraised_Building=c.reduce((t,r)=>t+(r.appraised_building||0),0);p.Frontage=c[0].parcel_frontage;p.Records=c.length}
+    }
     const sa=(sj.features||[]).map(f=>f.attributes);
     const sw=sa.find(a=>/connected/i.test(a.SewerStatus||'')&&!/not/i.test(a.SewerStatus||'')||/existing/i.test(a.Sewers||''));
     if(!pf&&!z){box.innerHTML='<p>No parcel or zone found here. Try clicking inside a lot.</p>';return}
-    // Land_Acres is the assessor's figure; Shape__Area is in state plane square feet.
-    const lotSF=p.Land_Acres?p.Land_Acres*43560:(p.Shape__Area||0);
+    // Assessor acres first, then the layer's GIS acres (Shape__Area is Web Mercator, so too large).
+    const lotSF=(p.Land_Acres||p.Acres_Gis||0)*43560;
     const vacant=!p.Appraised_Building;
     let split='';
     if(pf&&z){try{
@@ -194,6 +205,8 @@ async function analyze(ll){
     const sug=z?suggest(z,b,!!sw,vacant):[];
     const k=[[lotSF?num(lotSF/43560,' ac'):'–','Lot size'],[b.minLot?num(b.minLot/43560,' ac'):'Not in data','Zone minimum'],
       /^(Residential|Agricultural)$/.test(z?.Zones_Gen||'')?[b.lots!=null?(b.lots>=1?b.lots:'Below min'):'–','Lots by area']:[b.ratio!=null?(b.ratio>=1?'Yes':'No'):'–','Meets minimum'],[sw?'Yes':'No','Public sewer']];
+    if(p.Frontage)k.push([num(p.Frontage,' ft'),z?.Min_Frontage_ft?`Frontage (min ${num(z.Min_Frontage_ft)})`:'Frontage']);
+    if(p.Records>1)k.push([p.Records,'Units on record']);
     if(b.units!=null)k.push([b.units,'Max units']);
     if(b.floorArea)k.push([num(Math.round(b.floorArea)),b.covImp?'Floor area sf (max)':'Floor area sf']);
     const pct=v=>v==null?null:(v>1?v:v*100)+'%';
