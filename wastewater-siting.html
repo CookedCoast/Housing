@@ -147,6 +147,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
    <input id="file" type="file" accept=".geojson,.json,.csv"></label>
   <div class="btns">
    <button id="demo">Load sample sites</button>
+   <button id="saveProj">Save project</button><button id="openProj">Open project</button><input id="projFile" type="file" accept=".json,application/json" hidden>
    <button id="clickAdd" aria-pressed="false">Add circle sites by click</button>
   </div>
   <label>Circle site size, where no parcel is mapped (acres)<input id="clickAc" type="number" min="0.1" step="0.1" value="1"></label>
@@ -321,7 +322,7 @@ $('file').addEventListener('change',async e=>{const fl=e.target.files[0];if(!fl)
  try{if(/\.csv$/i.test(fl.name)){const recs=parseCSV(t);
    addSites(recs.map((p,i)=>{const lat=num(p.lat??p.latitude??p.y),lon=num(p.lon??p.lng??p.longitude??p.x);
     return lat==null||lon==null?null:{name:p.name||p.id||'Row '+(i+1),geom:{type:'Point',coordinates:[lon,lat]},props:p}}).filter(Boolean))}
-  else{const j=JSON.parse(t);const fs=j.type==='FeatureCollection'?j.features:j.type==='Feature'?[j]:[];
+  else{const j=JSON.parse(t);if(j.type==='wastewater-siting-project'){openProject(j);return}const fs=j.type==='FeatureCollection'?j.features:j.type==='Feature'?[j]:[];
    const bad=fs.find(f=>{const c=JSON.stringify(f.geometry?.coordinates||[]).match(/-?\d+\.?\d*/);return c&&Math.abs(+c[0])>180});
    if(bad){$('runNote').textContent='Coordinates look projected. Re-export the GeoJSON in WGS84 (EPSG:4326).';return}
    addSites(fs.map((f,i)=>{const p=f.properties||{};return{name:p.name||p.NAME||p.address||p.ADDRESS||[p.Location,p.Town_Name].filter(Boolean).join(', ')||p.PIN||p.pin||p.id||'Parcel '+(i+1),geom:f.geometry,props:p}}))}
@@ -806,6 +807,25 @@ async function openReport(sites){if(!sites.length)return;const btn=document.acti
   if(w){w.document.open();w.document.write(html);w.document.close()}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='wastewater-screening-report.html';a.click()}}
  finally{if(btn&&btn.dataset.t){btn.disabled=false;btn.textContent=btn.dataset.t}}}
+
+/* ---------- save / open project ---------- */
+// A project file holds the parcels, everything looked up for them, every input, and hand edits, so it reopens without new lookups.
+const KEEP=['id','name','f','areaSf','props','d','st','err','sample','soils','evalOn','noUpland','bestPolys','wetPolys','cons','manual','bman','yov','eov'];
+function saveProject(){const inputs={};document.querySelectorAll('aside input:not([type=file]),aside select').forEach(el=>{if(el.id)inputs[el.id]=el.type==='checkbox'?el.checked:el.value});
+ const sites=S.sites.map(s=>Object.fromEntries(KEEP.filter(k=>s[k]!==undefined).map(k=>[k,k==='st'&&s.st==='busy'?'pend':s[k]])));
+ const doc={type:'wastewater-siting-project',version:1,saved:new Date().toISOString(),siteType:S.type,inputs,sel:S.sel,sites};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(doc)],{type:'application/json'}));
+ a.download=`wastewater-screening-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function openProject(doc){if(doc?.type!=='wastewater-siting-project'||!Array.isArray(doc.sites))throw new Error('this isn’t a saved wastewater screening project');
+ setType(doc.siteType==='mf'?'mf':'sf');  // first, so the saved stories and units win over its defaults
+ for(const [id,v] of Object.entries(doc.inputs||{})){const el=$(id);if(!el||el.type==='file')continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v}
+ S.sites=doc.sites.filter(x=>x&&x.f&&x.f.geometry).map(x=>({...x,st:x.st==='busy'?'pend':x.st,d:x.d||{},props:x.props||{}}));
+ S.seq=Math.max(0,...S.sites.map(x=>+String(x.id).replace(/\D/g,'')||0));S.sel=S.sites.some(x=>x.id===doc.sel)?doc.sel:null;
+ $('runNote').textContent=`Opened ${S.sites.length} parcel${S.sites.length===1?'':'s'} saved ${doc.saved?new Date(doc.saved).toLocaleString('en-US'):''}.`;update(true)}
+$('saveProj').addEventListener('click',saveProject);
+$('openProj').addEventListener('click',()=>$('projFile').click());
+$('projFile').addEventListener('change',async e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;
+ try{openProject(JSON.parse(await fl.text()))}catch(err){$('runNote').textContent='Could not open that file: '+err.message}});
 
 /* ---------- export ---------- */
 function rowsOut(){return ranked().map(({s,r},i)=>({rank:r?i+1:'',name:s.name,status:r?ST_TXT[r.st]:'Not screened',score:r?Math.round(r.total):'',
