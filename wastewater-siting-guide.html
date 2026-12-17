@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wastewater Siting Screen Guide | SECOG</title>
+<meta name="description" content="User guide and technical documentation for SECOG's Wastewater Feasibility Siting Screen: what it does, limitations, inputs, exports, data layers and calculations.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a council-of-governments technical guide: plain, exact, calm.
+   IDEA: the SECOG site's own pages, extended into a well-set manual.
+   PICTURE: the five-step workflow drawn as a strip of cards.
+   COLOUR and TYPE: SECOG navy, blue, green on white and light grey; Golos Text throughout.
+   LAYOUT: logo header, hero with actions, section links, then alternating bands of prose and tables. */
+:root{color-scheme:light;--navy:#20326e;--blue:#1f73ae;--green:#76b053;--dkgreen:#2a6b2e;--bg:#f0f0f0;--panel:#fff;--ink:#3a3a3a;--mute:#666;--line:#dcdfe4;--warn:#c98a1b;--bad:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--panel);color:var(--ink);font:16.5px/1.6 "Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+.wrap{max-width:1100px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.band.alt{background:var(--bg)}
+.site{background:#fff;border-bottom:4px solid var(--green);padding:14px 16px}
+.site .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1240px}
+.site a.logo{line-height:0}.site svg{height:34px;width:auto}.site .tag{font-size:13px;color:var(--navy);font-weight:500}
+@media(max-width:520px){.site .tag{display:none}}
+h1,h2,h3{color:var(--navy);line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4vw,44px);font-weight:800;text-transform:uppercase;letter-spacing:.01em}
+h2{font-size:clamp(24px,2.6vw,30px);font-weight:800;margin-bottom:14px}
+h3{font-size:19px;font-weight:700;margin:26px 0 8px}h3.mt{margin-top:34px}
+.hero{background:linear-gradient(180deg,#f6f8fb,#fff);padding-bottom:30px}
+.sub{margin:6px 0 0;font-size:19px;color:var(--blue);font-weight:600}
+.lede{max-width:68ch;font-size:18px;margin:16px 0 0}
+.crumb{margin:0 0 14px;font-size:14px}.crumb a{color:var(--blue);font-weight:600;text-decoration:none}.crumb a:hover{text-decoration:underline}
+.hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
+.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:10px 18px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.pri{background:var(--navy);color:#fff}.btn:hover{border-color:var(--green)}.btn.pri:hover{background:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.callout{max-width:80ch;margin:6px 0 0;padding:12px 16px;border-left:5px solid var(--warn);background:#fff8ec;border-radius:4px;font-size:15px}
+.toc{position:sticky;top:0;z-index:5;background:var(--navy);padding-top:0;padding-bottom:0}
+.toc .wrap{display:flex;gap:4px;white-space:nowrap}.toc a{flex:none;color:#fff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 12px;border-bottom:3px solid transparent}
+.toc a:hover{border-bottom-color:var(--green)}
+@media(max-width:900px){.toc{position:static}}
+.scroll{overflow-x:auto}
+.prose p,.prose li,.prose pre,.prose h3{max-width:78ch}.prose pre{max-width:100%}.prose .scroll{max-width:100%}
+.lead-in{max-width:75ch;margin:0 0 16px}
+ul,ol{padding-left:22px}li{margin:6px 0}
+ul.ticks{list-style:none;padding:0}ul.ticks li{padding-left:28px;position:relative}ul.ticks li::before{content:'';position:absolute;left:4px;top:.55em;width:12px;height:7px;border-left:3px solid var(--green);border-bottom:3px solid var(--green);transform:rotate(-45deg)}
+ol.steps{counter-reset:s;list-style:none;padding:0}ol.steps>li{counter-increment:s;position:relative;padding-left:46px;margin:14px 0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800;display:grid;place-items:center}
+.flow{margin:8px 0 20px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}.flow svg{display:block;width:100%;height:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.card{background:#fff;border-left:5px solid var(--blue);border-radius:6px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px;background:#fff}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--navy);color:#fff;font-size:14px;font-weight:600}
+tr.grp td{background:#e9eef6;color:var(--navy);font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:7px 12px}
+td:first-child{font-weight:600;color:#2b2b2b}table.inputs td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
+table.data td:first-child a{color:var(--blue)}
+ul.in{margin:6px 0 4px;padding-left:18px}ul.in li{margin:3px 0}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef1f5;padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+pre{background:#f5f7fa;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:4px;padding:12px 14px;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+.s-sewer{background:var(--blue)}.s-ok{background:var(--dkgreen)}.s-warn{background:var(--warn)}.s-bad{background:var(--bad)}
+.note{color:var(--mute);font-size:14.5px}
+.refs a{color:var(--blue)}
+a{color:var(--blue)}
+footer.foot{background:var(--navy);color:#fff;font-size:13px;padding:16px}footer.foot a{color:#fff}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 10px 3px 8.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7.8em;margin-inline-start:-8em;font-weight:700;color:var(--navy);font-size:13px}.stack td:empty{display:none}.stack tr.grp td{padding-left:10px}.stack tr.grp td::before{display:none}table.inputs td:nth-child(2){white-space:normal}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{.toc,.hero-cta,.crumb{display:none}.band{padding:14px 0}.band.alt{background:none}body{font-size:11.5pt}h2{break-after:avoid}table,pre,.flow,.card{break-inside:avoid}th{background:#20326e!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}footer.foot{background:none;color:#000}footer.foot a{color:#000}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="logo" href="https://secogct.gov" title="Southeastern Connecticut Council of Governments"><svg xmlns="http://www.w3.org/2000/svg" width="171.275" height="36" viewBox="0 0 171.275 36" role="img" aria-label="SECOG"><path d="M18.362,40.907v7.736a.5.5,0,0,1-.5.5H8.546A7.886,7.886,0,0,1,.668,41.265v-.358a.5.5,0,0,1,.5-.5h16.7a.5.5,0,0,1,.5.5" transform="translate(-0.443 -26.77)" fill="#00619f"/><path d="M70.737,48.371v.294a.476.476,0,0,1-.476.477H57.685a.476.476,0,0,1-.476-.477V40.884a.476.476,0,0,1,.476-.476h5.089a7.973,7.973,0,0,1,7.964,7.963" transform="translate(-37.9 -26.77)" fill="#2a6b2e"/><path d="M10,.859V11.311a.859.859,0,0,1-.859.858H.858A.858.858,0,0,1,0,11.311V9.139A9.15,9.15,0,0,1,9.139,0,.86.86,0,0,1,10,.859" transform="translate(0 0)" fill="#07265c"/><path d="M45.441,11.931a.52.52,0,0,1-.433.237H34.329a.562.562,0,0,1-.537-.583v-11A.563.563,0,0,1,34.329,0h6.3a.536.536,0,0,1,.493.352l4.382,11a.623.623,0,0,1-.061.578" transform="translate(-22.387 0)" fill="#6b993c"/><path d="M72.146,2.785V9.553a2.608,2.608,0,0,1-2.592,2.618h-4.3a.518.518,0,0,1-.476-.316L60.373.74a.525.525,0,0,1,.046-.5.506.506,0,0,1,.429-.232H69.4a2.762,2.762,0,0,1,2.744,2.773" transform="translate(-39.968 -0.008)" fill="#00619f"/><path d="M77.693,73.489a9.149,9.149,0,0,1-9.139,9.138.858.858,0,0,1-.857-.858V71.318a.859.859,0,0,1,.857-.859h8.282a.859.859,0,0,1,.858.859Z" transform="translate(-44.848 -46.678)" fill="#6b993c"/><path d="M39.815,82.579h-6.3a.589.589,0,0,1-.541-.384l-4.381-11a.632.632,0,0,1,.541-.885H39.815a.613.613,0,0,1,.588.635v11a.613.613,0,0,1-.588.635" transform="translate(-18.913 -46.579)" fill="#07265c"/><path d="M13.708,82.4a.507.507,0,0,1-.43.232H4.725a2.762,2.762,0,0,1-2.744-2.773V73.092a2.608,2.608,0,0,1,2.591-2.618h4.3a.514.514,0,0,1,.475.316l4.406,11.116a.527.527,0,0,1-.046.5" transform="translate(-1.312 -46.688)" fill="#2a6b2e"/><g fill="#07265c"><path d="M139.349,40.163a15.711,15.711,0,0,1-6.049-1.015,8.233,8.233,0,0,1-3.688-2.829,7.892,7.892,0,0,1-1.385-4.234h5.853a3.709,3.709,0,0,0,1.424,2.342,6.715,6.715,0,0,0,3.844.819,8.016,8.016,0,0,0,4.039-.761,2.409,2.409,0,0,0,1.229-2.166,2.628,2.628,0,0,0-.722-1.912,5.729,5.729,0,0,0-2.2-1.268,28.073,28.073,0,0,0-3.863-1,19.294,19.294,0,0,1-4.761-1.522,7.12,7.12,0,0,1-3.024-2.654,7.985,7.985,0,0,1-1.034-4.254,6.79,6.79,0,0,1,1.268-4.117,8.291,8.291,0,0,1,3.59-2.712,14.1,14.1,0,0,1,5.483-.975,14.275,14.275,0,0,1,5.639.956,7.508,7.508,0,0,1,3.356,2.673A8.418,8.418,0,0,1,149.69,19.6h-5.815a3.3,3.3,0,0,0-1.288-2.088,5.83,5.83,0,0,0-3.239-.683,6.143,6.143,0,0,0-3.4.742,2.294,2.294,0,0,0-1.093,1.99,2.637,2.637,0,0,0,1.5,2.38,16.282,16.282,0,0,0,4.741,1.483,26.831,26.831,0,0,1,3.961,1.054,9.837,9.837,0,0,1,2.946,1.619,6.485,6.485,0,0,1,1.834,2.4,8.331,8.331,0,0,1,.624,3.4,7.445,7.445,0,0,1-1.307,4.371,8.3,8.3,0,0,1-3.785,2.888,15.934,15.934,0,0,1-6.029,1.015" transform="translate(-84.949 -7.89)"/><path d="M206.849,40.614V13.3h19.043v4.839H212.7v6.088h12.019v4.683H212.7v6.868h13.19v4.839Z" transform="translate(-137.035 -8.81)"/><path d="M284.931,40.163a13.746,13.746,0,0,1-6.342-1.424,10,10,0,0,1-4.37-4.488,17.513,17.513,0,0,1-1.581-8.019v-.78a17.915,17.915,0,0,1,.937-6.146,10.964,10.964,0,0,1,2.634-4.195,10.675,10.675,0,0,1,3.922-2.42,14.406,14.406,0,0,1,4.8-.78,15.876,15.876,0,0,1,4.312.566,11.2,11.2,0,0,1,3.571,1.7A8.483,8.483,0,0,1,295.33,17.1a10.283,10.283,0,0,1,1.112,4.215h-6.088a5.267,5.267,0,0,0-1.873-3.4,5.717,5.717,0,0,0-3.551-1.093,6.051,6.051,0,0,0-3.044.8A5.743,5.743,0,0,0,279.6,20.3a12.358,12.358,0,0,0-.878,5.151v.78a14.549,14.549,0,0,0,.546,4.312,7.693,7.693,0,0,0,1.444,2.771,5.31,5.31,0,0,0,1.99,1.483,5.8,5.8,0,0,0,2.225.449,5.7,5.7,0,0,0,3.668-1.151,4.967,4.967,0,0,0,1.756-3.337h6.088a11.315,11.315,0,0,1-1.132,4.351,8.225,8.225,0,0,1-2.458,2.927,10.1,10.1,0,0,1-3.551,1.619,18,18,0,0,1-4.371.507" transform="translate(-180.62 -7.89)"/><path d="M363.328,40.163a15.1,15.1,0,0,1-4.878-.78,11.511,11.511,0,0,1-4.117-2.439,11.253,11.253,0,0,1-2.849-4.312,17.634,17.634,0,0,1-1.034-6.4v-.78a16.371,16.371,0,0,1,1.034-6.146,11.207,11.207,0,0,1,2.849-4.195,11.676,11.676,0,0,1,4.117-2.42,15.637,15.637,0,0,1,9.756,0,11.682,11.682,0,0,1,4.117,2.42,11.216,11.216,0,0,1,2.849,4.195,16.385,16.385,0,0,1,1.034,6.146v.78a17.65,17.65,0,0,1-1.034,6.4,11.261,11.261,0,0,1-2.849,4.312,11.517,11.517,0,0,1-4.117,2.439,15.1,15.1,0,0,1-4.878.78m0-4.917a6.866,6.866,0,0,0,3.337-.839,6.066,6.066,0,0,0,2.5-2.81,12.463,12.463,0,0,0,.956-5.366v-.78a11.394,11.394,0,0,0-.956-5.093,6,6,0,0,0-2.5-2.712,7.163,7.163,0,0,0-6.654,0,5.966,5.966,0,0,0-2.517,2.712,11.39,11.39,0,0,0-.956,5.093v.78a12.459,12.459,0,0,0,.956,5.366,6.027,6.027,0,0,0,2.517,2.81,6.9,6.9,0,0,0,3.317.839" transform="translate(-232.169 -7.89)"/><path d="M447.3,40.163a14.41,14.41,0,0,1-6.5-1.424,10.323,10.323,0,0,1-4.527-4.488,16.808,16.808,0,0,1-1.659-8.019v-.78a17,17,0,0,1,.995-6.127,10.917,10.917,0,0,1,6.751-6.634,14.332,14.332,0,0,1,4.741-.78,15.189,15.189,0,0,1,4.273.566,10.6,10.6,0,0,1,3.414,1.678,9.184,9.184,0,0,1,2.459,2.81,12,12,0,0,1,1.366,3.961h-6.088a6.493,6.493,0,0,0-1.4-2.517,4.614,4.614,0,0,0-1.893-1.21,6.946,6.946,0,0,0-2.127-.331,6.4,6.4,0,0,0-3.18.819,5.742,5.742,0,0,0-2.342,2.693,12.133,12.133,0,0,0-.878,5.073v.78a14.181,14.181,0,0,0,.546,4.254,7.191,7.191,0,0,0,1.5,2.751,5.853,5.853,0,0,0,2.127,1.5,6.457,6.457,0,0,0,2.42.468,7.658,7.658,0,0,0,3.044-.585,5.166,5.166,0,0,0,2.244-1.854,6.533,6.533,0,0,0,1.034-3.259h-5.542V25.451h11.122v1.561a18.376,18.376,0,0,1-.839,5.873,10.653,10.653,0,0,1-2.42,4.1,9.783,9.783,0,0,1-3.766,2.4,14.434,14.434,0,0,1-4.878.78" transform="translate(-287.931 -7.89)"/></g></svg></a>
+  <span class="tag">Southeastern Connecticut Council of Governments</span>
+</div></header>
+<section class="band hero"><div class="wrap">
+ <p class="crumb"><a href="index.html">&larr; Connecticut Housing Maps</a> &middot; <a href="wastewater-siting.html">Open the siting screen</a></p>
+ <h1>Wastewater Feasibility Siting Screen</h1>
+ <p class="sub">User guide and technical documentation</p>
+ <p class="lede">The siting screen tells a town, from public GIS data alone, which parcels can be served by sewer or a septic system, and roughly what a project on them could look like. It's a planning screen. It steers attention away from clearly unsuitable land before anyone pays for soil testing or engineering.</p>
+ <div class="hero-cta"><a class="btn pri" href="wastewater-siting.html">Open the tool</a><button class="btn" id="printGuide" type="button">Print or save as PDF</button></div>
+ <p class="callout"><b>Planning screen only. Not for construction.</b> Results come from statewide GIS data and the assumptions below, not from field investigation. Deep test holes and percolation tests under the DPH Technical Standards, and a licensed engineer's design, are required before any development decision.</p>
+</div></section>
+
+<nav class="toc band" aria-label="Sections"><div class="wrap scroll">
+ <a href="#why">Why it helps</a><a href="#what">What it does</a><a href="#limits">Limitations</a><a href="#use">How to use</a><a href="#inputs">Inputs</a><a href="#save">Save and open</a><a href="#exports">Exports</a><a href="#data">Data layers</a><a href="#calc">Calculations</a><a href="#refs">References</a>
+</div></nav>
+
+<main>
+<section class="band" id="why"><div class="wrap prose">
+ <h2>Why it helps: wastewater is often what stops housing</h2>
+ <p>Towns are zoning land for housing, then finding that wastewater makes the intended scale infeasible. Ledge, a high water table, wetlands or a small lot can rule out a septic system, and sewer may not reach the site. Southeastern Connecticut has both problems. Ledyard's extensive ledge, for example, makes even single-family development difficult.</p>
+ <ul class="ticks">
+  <li><b>Screens before spending.</b> It flags parcels that are clearly unsuitable before a town or developer pays for soil testing, survey or design.</li>
+  <li><b>Built for planners.</b> Municipal staff and commissions can think about zoning focus areas or possible sewer districts with evidence, not guesswork.</li>
+  <li><b>Uses only public statewide data</b> already published by NRCS, DEEP, CT ECO and SECOG. No site visit is needed.</li>
+  <li><b>Shows what could fit.</b> Beyond a score, it sketches a septic system, a building and parking on each parcel, checked against setbacks, zoning yards and slope.</li>
+  <li><b>Every assumption is visible and editable,</b> so a result can be questioned and rerun in a public meeting.</li>
+  <li><b>Exports</b> a plan-sheet report and a project file that colleagues can reopen.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="what"><div class="wrap">
+ <h2>What it does: five steps from parcel to plan sheet</h2>
+ <p class="lead-in">For each parcel, the screen gathers data, scores septic and sewer feasibility, lays out a site, and produces a report.</p>
+ <figure class="flow" aria-label="Workflow diagram">
+  <svg viewBox="0 0 1100 230" role="img" aria-labelledby="flowT"><title id="flowT">Parcel, GIS lookups, screening, site layout, report and project file</title>
+   <defs><marker id="fa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 1 L10 5 L0 9Z" fill="#20326e"/></marker></defs>
+   <g font-family="Golos Text, system-ui, sans-serif">
+    <g transform="translate(10,30)"><rect width="190" height="170" rx="10" fill="#fff" stroke="#1f73ae" stroke-width="2"/><rect width="190" height="40" rx="10" fill="#1f73ae"/><rect y="30" width="190" height="10" fill="#1f73ae"/>
+     <text x="95" y="26" fill="#fff" font-weight="800" font-size="16" text-anchor="middle">1  Parcels</text>
+     <text x="16" y="70" font-size="13" fill="#444">Click a SECOG parcel,</text><text x="16" y="90" font-size="13" fill="#444">upload GeoJSON or CSV,</text><text x="16" y="110" font-size="13" fill="#444">or open a saved project</text><text x="16" y="140" font-size="13" fill="#444">Set units and bedrooms</text></g>
+    <g transform="translate(232,30)"><rect width="190" height="170" rx="10" fill="#fff" stroke="#1f73ae" stroke-width="2"/><rect width="190" height="40" rx="10" fill="#1f73ae"/><rect y="30" width="190" height="10" fill="#1f73ae"/>
+     <text x="95" y="26" fill="#fff" font-weight="800" font-size="16" text-anchor="middle">2  GIS lookups</text>
+     <text x="16" y="66" font-size="13" fill="#444">Soils (NRCS SSURGO)</text><text x="16" y="86" font-size="13" fill="#444">Sewer, NDDB, coastal</text><text x="16" y="106" font-size="13" fill="#444">Watercourses, buildings</text><text x="16" y="126" font-size="13" fill="#444">Zoning, neighbours</text><text x="16" y="146" font-size="13" fill="#444">LiDAR slope</text></g>
+    <g transform="translate(454,30)"><rect width="190" height="170" rx="10" fill="#fff" stroke="#20326e" stroke-width="2"/><rect width="190" height="40" rx="10" fill="#20326e"/><rect y="30" width="190" height="10" fill="#20326e"/>
+     <text x="95" y="26" fill="#fff" font-weight="800" font-size="16" text-anchor="middle">3  Screening</text>
+     <text x="16" y="66" font-size="13" fill="#444">Six weighted criteria</text><text x="16" y="86" font-size="13" fill="#444">→ score 0–100</text>
+     <g font-size="12" font-weight="700"><rect x="16" y="98" width="12" height="12" rx="2" fill="#1f73ae"/><text x="34" y="108" fill="#444">Sewer available</text><rect x="16" y="116" width="12" height="12" rx="2" fill="#2a6b2e"/><text x="34" y="126" fill="#444">Septic feasible</text><rect x="16" y="134" width="12" height="12" rx="2" fill="#c98a1b"/><text x="34" y="144" fill="#444">Septic constrained</text><rect x="16" y="152" width="12" height="12" rx="2" fill="#b3261e"/><text x="34" y="162" fill="#444">Not feasible</text></g></g>
+    <g transform="translate(676,30)"><rect width="190" height="170" rx="10" fill="#fff" stroke="#20326e" stroke-width="2"/><rect width="190" height="40" rx="10" fill="#20326e"/><rect y="30" width="190" height="10" fill="#20326e"/>
+     <text x="95" y="26" fill="#fff" font-weight="800" font-size="16" text-anchor="middle">4  Site layout</text>
+     <text x="16" y="66" font-size="13" fill="#444">Best-spot shading</text><text x="16" y="86" font-size="13" fill="#444">Septic beds + reserve</text><text x="16" y="106" font-size="13" fill="#444">Building envelope</text><text x="16" y="126" font-size="13" fill="#444">Building footprint</text><text x="16" y="146" font-size="13" fill="#444">Striped parking</text></g>
+    <g transform="translate(898,30)"><rect width="190" height="170" rx="10" fill="#fff" stroke="#76b053" stroke-width="2"/><rect width="190" height="40" rx="10" fill="#76b053"/><rect y="30" width="190" height="10" fill="#76b053"/>
+     <text x="95" y="26" fill="#fff" font-weight="800" font-size="16" text-anchor="middle">5  Outputs</text>
+     <text x="16" y="66" font-size="13" fill="#444">Plan-sheet report</text><text x="16" y="86" font-size="13" fill="#444">(print or PDF)</text><text x="16" y="110" font-size="13" fill="#444">Project file (.json)</text><text x="16" y="134" font-size="13" fill="#444">Results CSV</text><text x="16" y="154" font-size="13" fill="#444">GeoJSON</text></g>
+    <g stroke="#20326e" stroke-width="2.5" marker-end="url(#fa)"><line x1="202" y1="115" x2="228" y2="115"/><line x1="424" y1="115" x2="450" y2="115"/><line x1="646" y1="115" x2="672" y2="115"/><line x1="868" y1="115" x2="894" y2="115"/></g>
+    <text x="771" y="222" font-size="12" fill="#666" text-anchor="middle">Drag beds, building and parking; tag lot lines; override yards</text>
+   </g></svg>
+ </figure>
+ <div class="cards">
+  <div class="card"><h3>Screens each parcel</h3><p>It checks sewer access, then scores septic suitability on soil and permeability, depth to groundwater, depth to ledge, wetland soils and NDDB areas, room for the system after offsets, and the coastal zone. Parcels are ranked, and each gets a status and the flags behind it.</p></div>
+  <div class="card"><h3>Lays out the site</h3><p>It shades the parcel from poor to best for septic, places septic beds with a 100% reserve, draws the building envelope from zoning yards and offsets, sizes and places a building, and stripes a parking lot. You can move, turn, resize or reshape any of it.</p></div>
+  <div class="card"><h3>Documents the result</h3><p>It produces an engineering-style plan sheet per parcel, with dimensions, offset distances, a required-vs-provided table and notes, plus a project file that reopens the exact screen.</p></div>
+ </div>
+ <h3 class="mt">Parcel status</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+  <tbody>
+   <tr><td><span class="pill s-sewer">Sewer available</span></td><td>The parcel's center is inside a DEEP "connected" sewer service area. Capacity and allocation still need confirming with the local WPCA. Septic scores are shown for reference.</td></tr>
+   <tr><td><span class="pill s-ok">Septic feasible</span></td><td>No fatal flag, a score of 60 or more, no criterion under 35, and not in an NDDB area or the coastal zone.</td></tr>
+   <tr><td><span class="pill s-warn">Septic constrained</span></td><td>No fatal flag, but a score under 60, a weak criterion, an NDDB overlap or a coastal location. Usually workable with a more involved design or extra review.</td></tr>
+   <tr><td><span class="pill s-bad">Not feasible</span></td><td>A fatal flag: water table within 12 in of grade, ledge within 24 in, too little usable land for the septic area, or no upland soil covering 8% of the parcel.</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="limits"><div class="wrap prose">
+ <h2>Limitations: what the screen can't tell you</h2>
+ <p>Treat every result as a starting point for a conversation, not a finding. The main gaps:</p>
+ <h3>Accuracy of the data</h3>
+ <ul>
+  <li><b>Soils are mapped, not tested.</b> SSURGO map units are drawn at county-survey scale and often contain other soils. On a small lot, the map unit can be wrong for the spot that matters.</li>
+  <li><b>DEEP's septic suitability rating isn't used yet.</b> Soil scores come from the NRCS "Septic Tank Absorption Fields" rating, not DEEP's Soils for Subsurface Sewage Disposal Systems layer.</li>
+  <li><b>Sewer areas are coarse.</b> The DEEP connected sewer service areas date from 2021 and say nothing about capacity.</li>
+  <li><b>Small streams can be missing.</b> Hydrography is mapped at 1:24,000, so small streams may be missing or tens of feet off. Drainage ditches aren't included, and features are only searched within 250 ft of the parcel.</li>
+  <li><b>Building footprints are automated.</b> They're traced from 2023 LiDAR without review, so buildings under trees or packed closely may be missed or merged.</li>
+  <li><b>Slope is bare-earth 2023 and sampled.</b> Points are at least 6 ft apart, wider on big parcels, so small banks can smooth out, and recent grading or fill won't show.</li>
+  <li><b>Zoning is incomplete.</b> 49 of SECOG's 295 zoning districts have no yards recorded, so defaults are used there. Many districts have no density or coverage limits recorded, so those checks are skipped.</li>
+ </ul>
+ <h3>What isn't checked</h3>
+ <ul>
+  <li>Wells (75 ft and more), foundation drains downslope (50 ft), footing and curtain drains, pump stations and force mains.</li>
+  <li>Nitrogen loading, sensitive receiving waters, aquifer protection areas, public water supply watersheds and FEMA flood zones. Flooding appears only through soil flooding frequency.</li>
+  <li>The hydraulic and renovation analysis needed for large systems (DPH over 2,000 gpd, DEEP over 7,500 gpd), and the minimum leaching system spread.</li>
+  <li>Zoning minimum lot size and frontage, special permits, overlay districts, easements, rights-of-way and utilities.</li>
+  <li>Parking landscaping islands, accessible stalls, driveways and curb cuts. The building is a single rectangle, and its height is estimated at 11 ft a level.</li>
+ </ul>
+ <h3>How the tool works</h3>
+ <ul>
+  <li>Some placements are inferred. The street side of a lot is guessed from where no neighboring parcel lies, so flag lots and corner lots usually need their lot-line tags set by hand.</li>
+  <li>Hand edits last only until the page reloads. <b>Save the project</b> to keep them.</li>
+  <li>Live lookups depend on the state and federal map services being up.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="use"><div class="wrap prose">
+ <h2>How to use it: seven steps</h2>
+ <ol class="steps">
+  <li><b>Describe the development.</b> Under <i>Development</i>, choose Single family or Multifamily and enter units and bedrooms per unit. The box below updates the design flow, the review path and the building size.</li>
+  <li><b>Add parcels.</b> Click any parcel on the map (SECOG tax parcels, with statewide parcels outside the region), upload a GeoJSON or CSV under <i>Load parcels</i>, or open a saved project. <i>Load sample sites</i> shows invented examples.</li>
+  <li><b>Run the GIS lookups.</b> Click <i>Run GIS lookups</i> to fetch soils, sewer, NDDB and coastal status for every parcel. Selecting a parcel also fetches its zoning, watercourses, buildings, neighbors and slope.</li>
+  <li><b>Read the ranking.</b> The <i>Ranked sites</i> table lists parcels by status and score, with a bar for each criterion. Click a row, or the parcel on the map, to open its details: flags, the septic layout, the building and parking.</li>
+  <li><b>Adjust the layout.</b>
+   <ul>
+    <li><b>Septic beds:</b> drag the dark handle to move a bed and the ↻ handle to turn it. Use <i>Septic beds</i> to force a split.</li>
+    <li><b>Building:</b> drag the square handle to move it, the ↻ handle to turn it, and the white corner to resize it (levels adjust).</li>
+    <li><b>Parking:</b> drag corners to reshape, click + to add a corner, and double-click a corner to remove it.</li>
+    <li><b>Lot lines:</b> click an F / S / R tag to change that line between front, side and rear.</li>
+   </ul>
+  Green means it fits, amber means it fits with a flag, and red means it doesn't fit.</li>
+  <li><b>Save the project</b> so the lookups and your edits can be reopened later or by a colleague.</li>
+  <li><b>Export the report</b> for one parcel or for every parcel in the list.</li>
+ </ol>
+ <h3>Map toolbar</h3>
+ <ul>
+  <li><b>Tools</b> hides the input panel so the map can use the full width.</li>
+  <li><b>Legend</b> hides the key and notes.</li>
+  <li><b>Full-screen map</b> fills the window (Esc exits). With Tools on, the inputs float on the right.</li>
+  <li><b>Best-spot shading</b> shows septic suitability on the selected parcel: red to amber to green, gray where it's ruled out.</li>
+  <li><b>SECOG parcel lines</b> appear when you zoom in.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="inputs"><div class="wrap">
+ <h2>Inputs: defaults you can change</h2>
+ <p class="lead-in">Inputs apply to every parcel unless noted. Multifamily changes some building and parking defaults; those are shown as single-family / multifamily.</p>
+ <div class="scroll"><table class="stack inputs">
+  <thead><tr><th>Input</th><th>Default</th><th>What it does</th></tr></thead>
+  <tbody>
+   <tr class="grp"><td colspan="3">Development</td></tr>
+   <tr><td>Single family / Multifamily</td><td>Single family</td><td>Sets building, stair and parking defaults; single family counts as 1 unit.</td></tr>
+   <tr><td>Units; Bedrooms / unit</td><td>1; 3</td><td>Drive the design flow, the building program and parking.</td></tr>
+   <tr><td>Septic beds</td><td>Auto</td><td>Auto splits the septic area into as few beds as fit (up to 8). A number fixes the count.</td></tr>
+   <tr class="grp"><td colspan="3">Load parcels</td></tr>
+   <tr><td>GeoJSON or CSV</td><td>—</td><td>Parcels in WGS84. A CSV needs <code>lat</code> and <code>lon</code>. Attributes you include are used as given (see <a href="#calc-own">bring your own attributes</a>).</td></tr>
+   <tr><td>Circle site size</td><td>1 acre</td><td>Size of a circle site when <i>Add circle sites by click</i> is on and no parcel is mapped.</td></tr>
+   <tr class="grp"><td colspan="3">Building</td></tr>
+   <tr><td>Unit size (living area)</td><td>1,200 sf</td><td>Floor area of each unit.</td></tr>
+   <tr><td>Levels / Units per level</td><td>2 / 3 levels</td><td>Set either. Units per level, if filled in, decides the levels and locks the Levels box.</td></tr>
+   <tr><td>Stair cores; Each stair</td><td>0 / 2; 200 sf</td><td>Stair area added to every level.</td></tr>
+   <tr><td>Corridors, walls %</td><td>0 / 15%</td><td>Added to the unit area on each level.</td></tr>
+   <tr><td>Elevator</td><td>Off</td><td>Adds 100 sf a level; without it, more than 3 levels is flagged.</td></tr>
+   <tr><td>Default yards: front / side / rear</td><td>30 / 15 / 30 ft</td><td>Used where the zoning district has no yards recorded.</td></tr>
+   <tr><td>Septic to building</td><td>25 ft</td><td>Kept between the septic beds and the building (DPH: 25 ft from foundation drains upslope or beside, 50 ft downslope).</td></tr>
+   <tr><td>Parking spaces per unit; or a fixed number</td><td>2 / 1.5; blank</td><td>Spaces required. A fixed number overrides the ratio.</td></tr>
+   <tr><td>Stall width; depth; aisle</td><td>9; 18; 24 ft</td><td>Stall striping geometry. A double-loaded row (two rows of stalls sharing an aisle) is 60 ft deep.</td></tr>
+   <tr><td>Parking setback</td><td>10 ft</td><td>Kept from lot lines and from the septic beds.</td></tr>
+   <tr class="grp"><td colspan="3">Scoring weights</td></tr>
+   <tr><td>Soil · Groundwater · Bedrock · Wetland/NDDB · Offsets · Coastal</td><td>25 · 20 · 15 · 15 · 15 · 10</td><td>Relative weight of each criterion in the 0–100 score.</td></tr>
+   <tr class="grp"><td colspan="3">Design assumptions</td></tr>
+   <tr><td>Planning flow</td><td>150 gpd / bedroom</td><td>Design flow per bedroom. Confirm against the DPH Technical Standards.</td></tr>
+   <tr><td>Leaching bottom below grade</td><td>18 in</td><td>Depth of the bottom of the leaching system, used for groundwater and ledge separation.</td></tr>
+   <tr><td>Lot-line setback (septic)</td><td>10 ft</td><td>Kept between the septic beds and the property line.</td></tr>
+   <tr><td>Offset from wetland soils; from watercourses</td><td>50 ft; 50 ft</td><td>Buffers removed from the land available for septic and building.</td></tr>
+   <tr><td>Max slope: septic; building; parking grade</td><td>25%; 15%; 8%</td><td>Steeper septic ground is ruled out. Steeper building or parking ground is flagged.</td></tr>
+   <tr><td>Septic footprint per 150 gpd</td><td>800 sf</td><td>Area for primary plus 100% reserve. This is a placeholder: set it from an engineer's figure for the system type.</td></tr>
+   <tr><td>Rank sewered parcels first; Hide not feasible</td><td>On; Off</td><td>Ranking and filtering of the table.</td></tr>
+  </tbody></table></div>
+ <h3 class="mt">Per-parcel overrides</h3>
+ <p class="lead-in">These are set in a parcel's details or on the map, and apply to that parcel only.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Override</th><th>How</th><th>Reset</th></tr></thead>
+  <tbody>
+   <tr><td>This parcel's yards (front, side, rear)</td><td>Type a value in the parcel's Building box. A blank box uses zoning or the default.</td><td>Reset yards and lot lines</td></tr>
+   <tr><td>Lot-line roles</td><td>Click an F / S / R tag on the map to cycle side → front → rear. A filled tag was set by hand.</td><td>Reset yards and lot lines</td></tr>
+   <tr><td>Septic beds</td><td>Drag the move and ↻ handles.</td><td>Place automatically</td></tr>
+   <tr><td>Building position and size</td><td>Square handle moves, ↻ turns, white corner resizes (levels follow the footprint).</td><td>Place building automatically · Size from levels again</td></tr>
+   <tr><td>Parking shape</td><td>Drag corners, click + to add one, double-click to remove one, drag the center to move.</td><td>Reset parking shape</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band alt" id="save"><div class="wrap prose">
+ <h2>Save and open a project</h2>
+ <p><b>Save project</b> (under <i>Load parcels</i>) downloads one <code>.json</code> file named with the date. It holds:</p>
+ <ul>
+  <li>every parcel, with its geometry and attributes</li>
+  <li>everything looked up for it: soils with their shapes, the zoning district, neighboring parcels, watercourses, buildings, NDDB areas, LiDAR slope</li>
+  <li>every input and the selected parcel</li>
+  <li>hand edits: dragged and turned beds, building position and size, parking shape, per-parcel yards and lot-line roles</li>
+ </ul>
+ <p><b>Open project</b> restores the screen exactly as saved, without new lookups, so it also works when a state service is down. Dropping a project file on the parcel upload box also opens it.</p>
+ <p class="note">Hand edits are lost on reload unless the project is saved. Share the file to hand a screening to a colleague or consultant. A project with many large parcels can run to several megabytes.</p>
+</div></section>
+
+<section class="band" id="exports"><div class="wrap">
+ <h2>Exports: four ways out of the tool</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Export</th><th>Where</th><th>What you get</th></tr></thead>
+  <tbody>
+   <tr><td><b>Report (print / PDF)</b></td><td>Ranked sites header</td><td>A letter-landscape plan set:
+    <ul class="in">
+     <li>A cover sheet with the ranked summary, every assumption and the data sources.</li>
+     <li>One sheet per listed parcel, with the plan drawn at a standard engineering scale (1" = 20' … 2000').</li>
+     <li>On each plan: property and setback lines, the available area, wetland soils, watercourses, buildings, NDDB areas, septic beds with dimensions, the building envelope and footprint, striped parking and yard labels.</li>
+     <li>Leaders giving the distance to each constraint, a required-vs-provided offsets table, numbered notes, a legend and a SECOG title block.</li>
+    </ul>
+    Print at 100% (not "fit to page") so the scale is true.</td></tr>
+   <tr><td><b>Report for this parcel</b></td><td>Parcel's septic layout box</td><td>The same, for one parcel.</td></tr>
+   <tr><td><b>Copy results CSV</b></td><td>Ranked sites header</td><td>One row per parcel, copied to the clipboard: rank, name, status, score, the six criterion scores, design flow, review path, sewer, septic rating, Ksat, water table and ledge depth (in), wetland %, NDDB, coastal, usable area and flags.</td></tr>
+   <tr><td><b>Download GeoJSON</b></td><td>Ranked sites header</td><td>Parcel polygons with the CSV fields as properties, for GIS.</td></tr>
+   <tr><td><b>Save project</b></td><td>Load parcels</td><td>The <code>.json</code> project file described <a href="#save">above</a>.</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band alt" id="data"><div class="wrap">
+ <h2>Data layers</h2>
+ <p class="lead-in">All lookups are live queries to the publishers' public services, made from the browser when a parcel is screened or selected.</p>
+ <div class="scroll"><table class="stack data">
+  <thead><tr><th>Layer</th><th>Publisher</th><th>Used for</th><th>Fields and filters</th></tr></thead>
+  <tbody>
+   <tr><td><a href="https://services6.arcgis.com/c8bwOPjaFB6olbad/arcgis/rest/services/Tax_Parcels_SECOG_WFL1/FeatureServer/1">SECOG Tax Parcels</a></td><td>SECOG</td><td>Picking a parcel by click, parcel lines, and the neighbors used to find the street side</td><td><code>Parcel_Type</code>: lots (1, Standard Parcel) first, then condos (2, Condo Main/Unit). Rights-of-way, water features, paper streets and building shapes (6) are skipped.</td></tr>
+   <tr><td><a href="https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer/0">CT CAMA and Parcel Layer</a></td><td>State of Connecticut</td><td>Parcels outside the SECOG region</td><td><code>Location</code>, <code>Town_Name</code>, <code>Parcel_ID</code></td></tr>
+   <tr><td><a href="https://sdmdataaccess.sc.egov.usda.gov/">Soil Survey (SSURGO) via Soil Data Access</a></td><td>USDA NRCS</td><td>Soil, permeability, water table, ledge, wetland soils, flooding, best-spot shading</td><td><code>mupolygon</code> clipped to the parcel. <code>muaggatt</code>: drainage class, depth to bedrock, minimum annual water-table depth, flooding frequency. <code>cointerp</code> "ENG – Septic Tank Absorption Fields" for the dominant component. <code>chorizon</code> Ksat between 25 and 152 cm.</td></tr>
+   <tr><td><a href="https://services1.arcgis.com/FjPcSmEFuDYlIdKC/ArcGIS/rest/services/Connected_Sewer_Service_Areas/FeatureServer/0">Connected Sewer Service Areas (2021)</a></td><td>CT DEEP</td><td>Sewer available</td><td>The parcel's center point inside an area with a connected status.</td></tr>
+   <tr><td><a href="https://services1.arcgis.com/FjPcSmEFuDYlIdKC/ArcGIS/rest/services/Natural_Diversity_Database/FeatureServer/0">Natural Diversity Data Base areas</a></td><td>CT DEEP</td><td>NDDB flag and penalty; automatic layouts avoid them</td><td>Any overlap with the parcel.</td></tr>
+   <tr><td><a href="https://services1.arcgis.com/FjPcSmEFuDYlIdKC/ArcGIS/rest/services/Coastal_Boundary/FeatureServer">Coastal Boundary</a></td><td>CT DEEP</td><td>Coastal flag, 24 in groundwater separation</td><td>Any overlap with the parcel.</td></tr>
+   <tr><td><a href="https://services1.arcgis.com/FjPcSmEFuDYlIdKC/ArcGIS/rest/services/Connecticut_Hydrography_Set/FeatureServer">Connecticut Hydrography Set (1:24,000)</a></td><td>CT DEEP</td><td>Watercourse offset</td><td>Lines: <code>AV_LEGEND</code> Water, Intermittent Water, Shore. Polygons: Water, Intermittent Water, Marsh, Inundated Area, Flats. Within 250 ft of the parcel.</td></tr>
+   <tr><td><a href="https://deepmaps.ct.gov/datasets/2d-building-footprints">2D Building Footprints (2023)</a></td><td>CT GIS Office</td><td>Existing buildings: avoided by automatic layouts, flagged when covered, measured in the report</td><td>Every building over 100 sf, traced from 2023 LiDAR. Within 250 ft of the parcel.</td></tr>
+   <tr><td><a href="https://services6.arcgis.com/c8bwOPjaFB6olbad/arcgis/rest/services/Zoning_public_0cbc5bef4b974348a124240af384c110/FeatureServer/0">SECOG Zoning</a></td><td>SECOG</td><td>Building envelope and zoning checks</td><td><code>Min_Front/Side/Rear_Yard_ft</code>, <code>Max_Height_ft</code>, <code>Max_Lot_CoverageBLDGs</code>, <code>Max_Lot_CoverageALLIMPV</code>, <code>MaxDensity_UnitsPerAC</code> at the parcel's center point.</td></tr>
+   <tr><td><a href="https://cteco.uconn.edu/ctraster/rest/services/elevation/Elevation/ImageServer">Elevation, 2023 statewide LiDAR (2 ft DEM)</a></td><td>CT ECO / CT GIS Office</td><td>Slope for septic, building and parking</td><td>Bare-earth elevations in feet, sampled on a grid over the parcel.</td></tr>
+   <tr><td>World Light Gray Canvas</td><td>Esri</td><td>Basemap</td><td>Display only.</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="calc"><div class="wrap prose">
+ <h2>Calculations</h2>
+ <p>Every number in the tool comes from one of the rules below. Ft = feet, in = inches, sf = square feet, gpd = gallons per day, Q = design flow.</p>
+
+ <h3 id="calc-flow">1. Design flow and review path</h3>
+ <pre>Q (gpd) = units × bedrooms per unit × planning flow per bedroom</pre>
+ <p>Review path: under 2,000 gpd, the local director of health; 2,000–7,500 gpd, DPH large-system plan approval; over 7,500 gpd, a DEEP subsurface discharge permit.</p>
+
+ <h3 id="calc-score">2. Feasibility score (0–100)</h3>
+ <p>Each criterion scores 0–100. The total is the weighted average, using the scoring weights.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Criterion</th><th>Rule</th></tr></thead>
+  <tbody>
+   <tr><td>Soil and permeability</td><td>The average of two scores:
+    <ul class="in">
+     <li><b>NRCS septic rating:</b> not limited 100, somewhat limited 65, very limited 20.</li>
+     <li><b>Slowest Ksat between 25 and 152 cm:</b> under 0.01 µm/s 0, under 0.1 10, under 1 40, under 10 85, otherwise 100. Capped at 55 when the fastest layer is 100 µm/s or more (too fast to treat).</li>
+    </ul></td></tr>
+   <tr><td>Groundwater</td><td><code>margin = water-table depth − leaching bottom − separation</code> (in). Separation is 18 in, or 24 in at 2,000 gpd and up, in the coastal zone, or with a 100 µm/s layer. Score: 100 at a 24 in margin or more; 70–100 from 0 to 24; 35–70 from −24 to 0; falling to 0 below. No water table within 200 cm scores 100.</td></tr>
+   <tr><td>Bedrock</td><td>The same scale, with <code>margin = ledge depth − leaching bottom − 48 in</code>.</td></tr>
+   <tr><td>Wetland / NDDB</td><td><code>100 − % of the parcel in wetland soils</code>, minus 35 when the parcel overlaps an NDDB area.</td></tr>
+   <tr><td>Offsets</td><td><code>r = usable land ÷ septic area needed</code>. Score: 100 when r ≥ 2; 60 + 40(r − 1) when 1 ≤ r &lt; 2; 60r when r &lt; 1.</td></tr>
+   <tr><td>Coastal zone</td><td>45 inside the Coastal Boundary, 100 outside.</td></tr>
+  </tbody></table></div>
+ <ul>
+  <li><b>Wetland soils</b> are map units that are poorly or very poorly drained (not somewhat poorly), or that flood occasionally, frequently or very frequently. This follows Connecticut's soil-based wetland definition.</li>
+  <li><b>The soil used for the layout</b> is the best-scoring non-wetland map unit covering at least 8% of the parcel.</li>
+  <li><b>Fatal flags</b> (not feasible): water table within 12 in of grade, ledge within 24 in, usable land smaller than the septic area, or no upland map unit covering 8%.</li>
+  <li><b>Ranking:</b> sewered parcels first (optional), then feasible, constrained and not feasible, each by score.</li>
+ </ul>
+
+ <h3 id="calc-septic">3. Septic area, usable land and beds</h3>
+ <pre>Septic area (sf) = Q ÷ 150 × footprint per 150 gpd        (primary + 100% reserve)
+Usable land      = parcel shrunk by the lot-line setback
+                   − (wetland soils + wetland offset) − (watercourses + watercourse offset)</pre>
+ <ul>
+  <li><b>Shape:</b> the area is split into <i>n</i> beds. Each bed has a primary and a reserve strip side by side, at r : 1 overall, with <code>W = √(bed area ÷ r)</code> and <code>L = r × W</code>.</li>
+  <li><b>Automatic placement</b> tries long 3:1 beds first with 1, 2, 3, 4, 6 then 8 beds, and only then 2:1 and 1.5:1 shapes.</li>
+  <li><b>Spot order:</b> candidate spots are tried from the highest suitability down, each at 6 angles (every 30°). Beds stay 10 ft apart.</li>
+  <li><b>What counts as fitting:</b> a bed must lie inside the usable land (no more than 0.5% outside), off buildings and NDDB areas, and no steeper than the septic slope limit.</li>
+  <li><b>Moved by hand:</b> a bed moved this way may cover a building (assumed removed) and is flagged.</li>
+ </ul>
+
+ <h3 id="calc-suit">4. Best-spot shading</h3>
+ <p>The parcel is divided into about 1,600 cells, each at least 12 ft across. For each cell inside the usable land:</p>
+ <pre>v = 0.4 × soil + 0.3 × groundwater + 0.3 × bedrock    (scores of the map unit under the cell; 70 before lookups, 40 if unmapped)
+v × (0.7 + 0.3 × min(1, distance to the usable edge ÷ 50 ft))
+v × 0.3 on an existing building;  v × 0.6 in an NDDB area
+v × 1 at slopes up to 8%, × 0.85 at 8–15%, × 0.6 over 15%;  ruled out over the septic slope limit</pre>
+ <p>Cells outside the usable land, or steeper than the limit, are gray. Colors run red (0) to amber (50) to green (100).</p>
+
+ <h3 id="calc-slope">5. Slope from LiDAR</h3>
+ <ul>
+  <li>Elevations are sampled on a grid over the parcel plus 30 ft, about 2,500 points spaced <code>max(6 ft, √(area ÷ 2,500))</code>, sent 900 points per request.</li>
+  <li>Slope at each point uses the neighboring samples: <code>slope % = 100 × √((Δz/Δx)² + (Δz/Δy)²)</code>.</li>
+  <li>Slope under a bed, building or lot is the average and steepest value at up to 49 points inside the shape.</li>
+ </ul>
+
+ <h3 id="calc-bldg">6. Building envelope and footprint</h3>
+ <ul>
+  <li><b>Yards:</b> this parcel's override, else the zoning district's, else the default.</li>
+  <li><b>Street side:</b> lot-line segments with no neighboring parcel across them are the front. Segments facing away from the front (within 45° of opposite) are the rear, and the rest are sides. Segments turning less than 30° are grouped into one line with one tag.</li>
+  <li><b>Envelope:</b> the parcel minus each lot line grown by its yard, minus wetland soils and watercourses with their offsets, minus the septic beds grown by the septic-to-building distance.</li>
+ </ul>
+ <pre>Units per level = ⌈units ÷ levels⌉           (or as entered, which sets levels = ⌈units ÷ units per level⌉)
+Footprint (sf)  = units per level × unit size × (1 + corridors %) + stair cores × stair size + elevator 100 sf
+Total floor area = footprint × levels;   height ≈ levels × 11 ft
+Resized by hand: units per level = ⌊(footprint − stairs − elevator) ÷ (unit size × (1 + corridors %))⌋, levels = ⌈units ÷ that⌉</pre>
+ <ul>
+  <li><b>Shape and placement:</b> the footprint is 1.5 : 1 for single family or 2.5 : 1 for multifamily. It's placed as close to the front as the envelope allows, with the long side along the street.</li>
+  <li><b>Flags:</b>
+   <ul>
+    <li>building coverage over <code>Max_Lot_CoverageBLDGs</code></li>
+    <li>units over <code>MaxDensity_UnitsPerAC</code> × acres</li>
+    <li>height over <code>Max_Height_ft</code></li>
+    <li>more than 3 levels without an elevator</li>
+    <li>a multi-level multifamily building with fewer than 2 stairs</li>
+    <li>average slope over the building limit</li>
+   </ul></li>
+ </ul>
+
+ <h3 id="calc-park">7. Parking</h3>
+ <pre>Spaces = fixed number, or ⌈units × spaces per unit⌉
+Row module depth = 2 × stall depth + aisle             (60 ft at 9 × 18 ft stalls and 24 ft aisles)
+Automatic lot: m = ⌈spaces × stall width ÷ 600⌉ modules deep, length = ⌈spaces ÷ 2m⌉ × stall width + 1 ft</pre>
+ <ul>
+  <li><b>Allowed area:</b> the parcel shrunk by the parking setback, minus wetland and watercourse offsets, the septic beds plus the setback, and the building.</li>
+  <li><b>Automatic lot:</b> placed next to the building, on ground no steeper than the grade limit where possible.</li>
+  <li><b>Counting stalls:</b> the lot is striped with double-loaded rows (two rows of stalls sharing an aisle), trying its longest side, the square to it and the building's direction, each with several offsets. A stall counts when it and the aisle in front of it lie inside the lot, and the layout with the most stalls wins.</li>
+  <li><b>Impervious check:</b> <code>(building footprint + lot area) ÷ parcel area</code> is checked against <code>Max_Lot_CoverageALLIMPV</code>.</li>
+ </ul>
+
+ <h3 id="calc-report">8. Report geometry</h3>
+ <ul>
+  <li><b>Scale:</b> the smallest standard scale (1" = 10', 20', 30', 40', 50', 60', 80', 100', 150', 200' … 2000') that fits the parcel in the drawing area, so the plan measures true at 100%.</li>
+  <li><b>Offsets:</b> each distance is the shortest gap from a bed's or the building's corners and edge midpoints to the nearest feature line. Watercourse and wetland gaps beyond the 250 ft search read "none within 250'".</li>
+ </ul>
+
+ <h3 id="calc-own">9. Bring your own attributes</h3>
+ <p>If your GIS has already overlaid the layers, include these properties (GeoJSON) or columns (CSV). Values you supply are used as given, and missing ones are looked up live:</p>
+ <pre>name, sewer (Y/N), septic_rating (Not limited | Somewhat limited | Very limited),
+ksat_min, ksat_max (µm/s), wt_in, rock_in (inches below grade; blank = deeper than 79 in),
+wetland_pct (0–100), nddb (Y/N), coastal (Y/N), area_sf, usable_sf</pre>
+</div></section>
+
+<section class="band alt" id="refs"><div class="wrap prose">
+ <h2>References</h2>
+ <ul class="refs">
+  <li><a href="https://portal.ct.gov/-/media/Departments-and-Agencies/DPH/dph/environmental_health/environmental_engineering/Phase_1_fall_2018/Regulations-Outline-Handout.pdf">CT DPH: Subsurface Sewage Disposal Regulations outline (separating distances and site constraints)</a></li>
+  <li><a href="https://portal.ct.gov/-/media/departments-and-agencies/dph/dph/drinking_water/pdf/2022-wsit-dph-subsurface-presentation.pdf">CT DPH: Subsurface sewage disposal presentation (2022)</a></li>
+  <li><a href="https://sdmdataaccess.sc.egov.usda.gov/">USDA NRCS Soil Data Access</a></li>
+  <li><a href="https://maps.cteco.uconn.edu/data/flight2023/">CT ECO: 2023 Aerial Imagery and Elevation</a></li>
+  <li><a href="https://deepmaps.ct.gov/">CT DEEP GIS Open Data</a></li>
+  <li><a href="https://secogct.gov">Southeastern Connecticut Council of Governments</a></li>
+ </ul>
+ <p class="note">Guide last updated December 17, 2026. Defaults and rules described here match the tool as of that date.</p>
+</div></section>
+</main>
+
+<footer class="foot"><div class="wrap">&copy; Southeastern Connecticut Council of Governments &middot; <a href="https://secogct.gov">secogct.gov</a></div></footer>
+<script>{document.getElementById('printGuide').addEventListener('click',()=>{try{window.print()}catch(e){}})}</script>
+</body>
+</html>
