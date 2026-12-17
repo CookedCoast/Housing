@@ -238,6 +238,65 @@ wetland_pct (0–100), nddb (Y/N), coastal (Y/N), area_sf, usable_sf</code></pre
 
 <footer class="foot"><div class="wrap">&copy; Southeastern Connecticut Council of Governments &middot; <a href="https://secogct.gov">secogct.gov</a></div></footer>
 
+<script type="text/plain" id="rptjs">
+/* Report annotation editing: runs inside the report tab. Labels drag; dimension ends drag and snap to drawn lines, and the
+   distance is re-measured from the sheet's scale (data-k = drawing units per foot); new dimensions by two clicks. */
+(()=>{const NS='http://www.w3.org/2000/svg',svgs=[...document.querySelectorAll('svg.plan-svg')],orig=new Map(svgs.map(s=>[s,s.innerHTML]));
+let edit=false,adding=null,sel=null,drag=null;
+const bar=document.querySelector('.bar'),$=id=>document.getElementById(id);
+bar.insertAdjacentHTML('beforeend','<button id="eEdit" type="button">Edit annotations</button><button id="eAdd" type="button" hidden>Add dimension</button><button id="eDel" type="button" hidden>Delete selected</button><span id="eHint" class="hint"></span>');
+const hint=t=>{$('eHint').textContent=t||''};
+function select(el){if(sel)sel.classList.remove('sel');sel=el;if(sel)sel.classList.add('sel')}
+function handles(g,on){g.querySelectorAll('.hdl').forEach(h=>h.remove());if(!on)return;const ln=g.querySelector('line.dim');if(!ln)return;
+ for(const e of ['1','2']){const c=document.createElementNS(NS,'circle');c.setAttribute('class','hdl');c.setAttribute('r','4.5');c.setAttribute('cx',ln.getAttribute('x'+e));c.setAttribute('cy',ln.getAttribute('y'+e));c.dataset.end=e;g.appendChild(c)}}
+function relayout(g){const s=g.ownerSVGElement,k=+s.dataset.k,ln=g.querySelector('line.dim'),t=g.querySelector('text');if(!ln||!t)return;
+ const x1=+ln.getAttribute('x1'),y1=+ln.getAttribute('y1'),x2=+ln.getAttribute('x2'),y2=+ln.getAttribute('y2'),L=Math.hypot(x2-x1,y2-y1)||1,dx=+(t.dataset.dx||0),dy=+(t.dataset.dy||0);
+ if(!g.dataset.fixed)t.textContent=Math.round(L/k).toLocaleString('en-US')+"'"+(g.dataset.sfx||'');
+ if(g.dataset.kind==='lead'){const ux=(x2-x1)/L,uy=(y2-y1)/L;t.setAttribute('x',(x2+ux*6+dx).toFixed(1));t.setAttribute('y',(y2+uy*6+3+dy).toFixed(1));t.setAttribute('text-anchor',Math.abs(ux)<.3?'middle':ux>0?'start':'end');t.removeAttribute('transform')}
+ else{let a=Math.atan2(y2-y1,x2-x1)*180/Math.PI;if(a>90)a-=180;if(a<-90)a+=180;const mx=(x1+x2)/2+dx,my=(y1+y2)/2+dy;
+  t.setAttribute('x',mx.toFixed(1));t.setAttribute('y',(my-3).toFixed(1));t.setAttribute('text-anchor','middle');t.setAttribute('transform','rotate('+a.toFixed(1)+' '+mx.toFixed(1)+' '+my.toFixed(1)+')')}
+ handles(g,edit)}
+function setEdit(on){edit=on;document.body.classList.toggle('editing',on);$('eEdit').textContent=on?'Done editing':'Edit annotations';$('eAdd').hidden=$('eDel').hidden=!on;adding=null;select(null);
+ hint(on?'Drag a label to move it. Drag a dimension end (dot) to re-measure: it snaps to drawn lines. Double-click text to edit it. Select, then Delete to remove.':'');
+ svgs.forEach(s=>s.querySelectorAll('.ann').forEach(g=>handles(g,on)))}
+$('eEdit').onclick=()=>setEdit(!edit);
+$('eAdd').onclick=()=>{adding={};hint('Click the first point, then the second. Points snap to drawn lines and corners.')};
+$('eDel').onclick=()=>{if(sel){sel.remove();select(null)}};
+addEventListener('beforeprint',()=>setEdit(false));
+svgs.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='sreset';b.textContent='Reset this sheet';
+ b.onclick=()=>{s.innerHTML=orig.get(s);select(null);s.querySelectorAll('.ann').forEach(g=>handles(g,edit))};s.closest('.plan').appendChild(b)});
+const pt=(s,e)=>{const p=s.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(s.getScreenCTM().inverse())};
+// snap to corners first, then to the nearest point on property, setback, building, bed, envelope, parking and water lines
+function snap(s,p){const tol=9;let best=null,bd=tol,bv=null,bvd=tol*.8;
+ s.querySelectorAll('path.prop,path.setb,path.nbld,path.prim,path.resv,path.pkp,path.envl,path.bld,path.avail,path.wet,path.waterl,path.waterp').forEach(el=>{
+  for(const sub of (el.getAttribute('d')||'').split('M').filter(Boolean)){const pts=[...sub.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(m=>[+m[1],+m[2]]);
+   const segs=pts.slice(0,-1).map((a,i)=>[a,pts[i+1]]);if(/Z/.test(sub)&&pts.length>2)segs.push([pts.at(-1),pts[0]]);
+   for(const [a,b] of segs){for(const v of [a,b]){const dv=Math.hypot(v[0]-p.x,v[1]-p.y);if(dv<bvd){bvd=dv;bv=v}}
+    const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.y-a[1])*dy)/((dx*dx+dy*dy)||1))),q=[a[0]+t*dx,a[1]+t*dy],d=Math.hypot(q[0]-p.x,q[1]-p.y);if(d<bd){bd=d;best=q}}}});
+ const r=bv||best;return r?{x:r[0],y:r[1]}:{x:p.x,y:p.y}}
+document.addEventListener('pointerdown',e=>{if(!edit)return;const s=e.target.closest&&e.target.closest('svg.plan-svg');if(!s)return;const p=pt(s,e);
+ if(adding){const q=snap(s,p);if(!adding.p||adding.svg!==s){adding={svg:s,p:q};hint('Now click the second point.');e.preventDefault();return}
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','ann');g.dataset.kind='dim';g.dataset.sfx='';
+  g.innerHTML='<line class="dim" marker-start="url(#ar)" marker-end="url(#ar)" x1="'+adding.p.x.toFixed(1)+'" y1="'+adding.p.y.toFixed(1)+'" x2="'+q.x.toFixed(1)+'" y2="'+q.y.toFixed(1)+'"/><text class="dimt"></text>';
+  s.querySelector('g[clip-path]').appendChild(g);adding=null;relayout(g);select(g);hint('Dimension added. Double-click its text to add a note, such as TO PROP. LINE.');e.preventDefault();return}
+ const h=e.target.closest('.hdl');if(h){select(h.parentNode);drag={type:'end',g:h.parentNode,end:h.dataset.end,s};e.preventDefault();return}
+ const t=e.target.closest('text');if(t){const g=t.closest('.ann');select(g||t);drag={type:'text',t,g,s,start:p,dx:+(t.dataset.dx||0),dy:+(t.dataset.dy||0)};e.preventDefault();return}
+ const a=e.target.closest('.ann');select(a||null)});
+document.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(drag.s,e);
+ if(drag.type==='end'){const q=snap(drag.s,p),ln=drag.g.querySelector('line.dim');ln.setAttribute('x'+drag.end,q.x.toFixed(1));ln.setAttribute('y'+drag.end,q.y.toFixed(1));drag.g.querySelectorAll('line.ext').forEach(x=>x.remove());relayout(drag.g);return}
+ const t=drag.t,dx=drag.dx+p.x-drag.start.x,dy=drag.dy+p.y-drag.start.y;t.dataset.dx=dx;t.dataset.dy=dy;
+ if(drag.g)relayout(drag.g);else{if(t.dataset.t0==null)t.dataset.t0=t.getAttribute('transform')||'';t.setAttribute('transform','translate('+dx.toFixed(1)+' '+dy.toFixed(1)+') '+t.dataset.t0)}});
+document.addEventListener('pointerup',()=>{drag=null});
+document.addEventListener('keydown',e=>{if(!edit||document.activeElement.tagName==='INPUT')return;
+ if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();sel.remove();select(null)}if(e.key==='Escape'){adding=null;select(null);hint('')}});
+document.addEventListener('dblclick',e=>{if(!edit)return;const t=e.target.closest&&e.target.closest('svg.plan-svg text');if(!t)return;e.preventDefault();
+ const r=t.getBoundingClientRect(),inp=document.createElement('input');inp.className='tedit';inp.value=t.textContent;inp.style.left=(r.left+scrollX)+'px';inp.style.top=(r.top+scrollY-6)+'px';
+ document.body.appendChild(inp);inp.focus();inp.select();let gone=false;
+ const done=ok=>{if(gone)return;gone=true;if(ok){const g=t.closest('.ann'),v=inp.value;
+   if(g){const m=v.match(/^\s*[\d,.]+'(.*)$/);if(m){g.dataset.sfx=m[1];delete g.dataset.fixed}else{g.dataset.fixed='1';t.textContent=v}relayout(g)}else t.textContent=v}inp.remove()};
+ inp.addEventListener('keydown',k=>{if(k.key==='Enter')done(true);if(k.key==='Escape')done(false)});inp.addEventListener('blur',()=>done(true))});
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
 <script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
@@ -822,9 +881,9 @@ function sheetSVG(s,c,fp,U,B,PK){const [x0,y0,x1,y1]=turf.bbox(s.f),lon0=(x0+x1)
  const dim=(a,b,txt,off=0)=>{let [ax,ay]=P(a),[bx,by]=P(b);const L=Math.hypot(bx-ax,by-ay)||1,nx=-(by-ay)/L*off,ny=(bx-ax)/L*off;
   const A=[ax+nx,ay+ny],B=[bx+nx,by+ny];let ang=Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
   const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;
-  return (off?`<line x1="${ax}" y1="${ay}" x2="${A[0]}" y2="${A[1]}" class="ext"/><line x1="${bx}" y1="${by}" x2="${B[0]}" y2="${B[1]}" class="ext"/>`:'')+
+  return `<g class="ann" data-kind="dim" data-sfx="">`+(off?`<line x1="${ax}" y1="${ay}" x2="${A[0]}" y2="${A[1]}" class="ext"/><line x1="${bx}" y1="${by}" x2="${B[0]}" y2="${B[1]}" class="ext"/>`:'')+
    `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" class="dim" marker-start="url(#ar)" marker-end="url(#ar)"/>`+
-   `<text x="${mx}" y="${my-3}" transform="rotate(${ang.toFixed(1)} ${mx} ${my})" class="dimt" text-anchor="middle">${esc(txt)}</text>`};
+   `<text x="${mx}" y="${my-3}" transform="rotate(${ang.toFixed(1)} ${mx} ${my})" class="dimt" text-anchor="middle">${esc(txt)}</text></g>`};
  if(fp){fp.beds.forEach((b,i)=>{out.push(`<path d="${d(b.prim)}" class="prim"/><path d="${d(b.resv)}" class="resv"/>`);
    const r=b.full.geometry.coordinates[0];let a=b.t-90;  // bearing is clockwise from north, svg rotation from east
    if(a>90)a-=180;if(a<-90)a+=180;
@@ -840,13 +899,13 @@ function sheetSVG(s,c,fp,U,B,PK){const [x0,y0,x1,y1]=turf.bbox(s.f),lon0=(x0+x1)
   if(fp){let h=null;for(const b of fp.beds){const x=gap({full:B.g},lines(b.full));if(x&&(!h||x.d<h.d))h=x}if(h&&h.d>0.5)out.push(lead(h,'SEPTIC'))}}
  // arrowed leader from a bed or building to the nearest feature, label just past the feature end
  function lead(g,name){const [ax,ay]=P(g.a),[bx,by]=P(g.b),L=Math.hypot(bx-ax,by-ay)||1,ux=(bx-ax)/L,uy=(by-ay)/L,tx=bx+ux*6,ty=by+uy*6+3;
-  return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" class="dim" marker-start="url(#ar)" marker-end="url(#ar)"/>`+
-   `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" class="dimt lead" text-anchor="${Math.abs(ux)<.3?'middle':ux>0?'start':'end'}">${fmt(g.d)}' TO ${name}</text>`}
+  return `<g class="ann" data-kind="lead" data-sfx=" TO ${esc(name)}"><line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" class="dim" marker-start="url(#ar)" marker-end="url(#ar)"/>`+
+   `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" class="dimt lead" text-anchor="${Math.abs(ux)<.3?'middle':ux>0?'start':'end'}">${fmt(g.d)}' TO ${name}</text></g>`}
  // north arrow + graphic scale
  const sb=[0,1,2].map(i=>`<rect x="${24+i*48}" y="${PH-30}" width="48" height="7" class="${i%2?'sbw':'sbb'}"/>`).join('');
  out.push(`<g class="na"><path d="M${PW-40} 58 L${PW-30} 30 L${PW-20} 58 L${PW-30} 52Z"/><text x="${PW-30}" y="24" text-anchor="middle" class="nt">N</text></g>`,
   `${sb}<text x="24" y="${PH-36}" class="sc">0</text><text x="${24+144}" y="${PH-36}" class="sc" text-anchor="middle">${fmt(SC*1.5)}'</text><text x="24" y="${PH-12}" class="sc">SCALE: 1" = ${SC}'</text>`);
- return{svg:`<svg viewBox="0 0 ${PW} ${PH}" width="${(PW/96).toFixed(3)}in" height="${(PH/96).toFixed(3)}in" xmlns="http://www.w3.org/2000/svg">
+ return{svg:`<svg class="plan-svg" data-k="${k}" viewBox="0 0 ${PW} ${PH}" width="${(PW/96).toFixed(3)}in" height="${(PH/96).toFixed(3)}in" xmlns="http://www.w3.org/2000/svg">
  <defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 2 L10 5 L0 8Z" fill="#111"/></marker>
  <pattern id="hw" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#3d7f5f" stroke-width="1"/></pattern>
  <pattern id="hb" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#555" stroke-width="1"/></pattern>
@@ -923,14 +982,20 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #111;padding:2p
 .prim{fill:#dfeedd;stroke:#1d5d3a;stroke-width:1.6}.resv{fill:url(#hr);stroke:#1d5d3a;stroke-width:1.2;stroke-dasharray:5 3}
 .dim{stroke:#111;stroke-width:.7}.ext{stroke:#111;stroke-width:.5}.na path{fill:#111}.sbb{fill:#111}.sbw{fill:#fff;stroke:#111;stroke-width:.8}
 .lg text{font-size:10px}.lg .wet{fill:#e6f0ea}.lg .bld{fill:#bbb}.lg .resv{fill:#eef6ec}
-@media print{body{background:#fff}.bar{display:none}.sheet{margin:0;border-width:1.5px}}`;
+.plan{position:relative}.sreset{display:none;position:absolute;left:8px;top:8px;font:12px "Golos Text",Arial,sans-serif;padding:4px 10px;border:1px solid #20326e;border-radius:4px;background:#fff;color:#20326e;cursor:pointer}
+.editing .sreset{display:block}.editing svg.plan-svg text{cursor:move}.editing .ann line.dim{cursor:pointer}.hdl{fill:#fff;stroke:#1f73ae;stroke-width:1.6;cursor:crosshair}
+.sel>line.dim,line.sel{stroke:#1f73ae!important;stroke-width:1.4!important}.sel>text,text.sel{fill:#1f73ae!important}.hint{font-size:13px;opacity:.9}
+.tedit{position:absolute;z-index:9;font:13px Arial,sans-serif;padding:2px 6px;border:2px solid #1f73ae;border-radius:3px;min-width:160px}
+.bar button[hidden]{display:none}
+@media print{body{background:#fff}.bar{display:none}.sheet{margin:0;border-width:1.5px}.hdl,.sreset{display:none!important}}`;
 async function openReport(sites){if(!sites.length)return;const btn=document.activeElement,w=window.open('','_blank');if(w)w.document.write('<p style="font:16px sans-serif;padding:20px">Building report…</p>');if(btn&&btn.tagName==='BUTTON'){btn.disabled=true;btn.dataset.t=btn.textContent;btn.textContent='Building report…'}
  try{await Promise.all(sites.map(s=>fetchCons(s)));const c=cfg(),rows=sites.map(s=>({s,r:ready(s)?score(s):null})),N=rows.length+1;
   const sheets=rows.map(({s,r},i)=>reportSheet(s,r,c,i+2,N)).join('');
   const html=`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Wastewater feasibility screening report</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;700&family=Golos+Text:wght@500&display=swap" rel="stylesheet"><style>${REPORT_CSS}</style></head>
-<body><div class="bar">Wastewater feasibility screening · ${N} sheets, letter landscape. Print at 100% for true scale.<button onclick="print()">Print / Save as PDF</button></div>${reportCover(rows,c,N)}${sheets}</body></html>`;
-  if(w){w.document.open();w.document.write(html);w.document.close()}
+<body><div class="bar">Wastewater feasibility screening · ${N} sheets, letter landscape. Print at 100% for true scale.<button onclick="print()">Print / Save as PDF</button></div>${reportCover(rows,c,N)}${sheets}<scr`+`ipt>${$('rptjs').textContent}</scr`+`ipt></body></html>`;
+  /* the editor goes in as a script node: an inline one would wait on the web-font stylesheet */
+  if(w){w.document.open();w.document.write(html.replace(/<script>[\s\S]*<\/script>/,''));w.document.close();const sc=w.document.createElement('script');sc.textContent=$('rptjs').textContent;w.document.body.appendChild(sc)}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='wastewater-screening-report.html';a.click()}}
  finally{if(btn&&btn.dataset.t){btn.disabled=false;btn.textContent=btn.dataset.t}}}
 
