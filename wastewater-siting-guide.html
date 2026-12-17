@@ -161,7 +161,8 @@ footer.foot{background:var(--navy);color:#fff;font-size:13px;padding:16px}footer
  </ul>
  <h3>What isn't checked</h3>
  <ul>
-  <li>Wells (75 ft and more), foundation drains downslope (50 ft), footing and curtain drains, pump stations and force mains.</li>
+  <li>Neighbors' wells and septic systems, foundation drains downslope (50 ft), footing and curtain drains, pump stations and force mains. The project's own well is placed, but routes to sewer and water mains are straight lines, not along roads.</li>
+  <li>Whether a main has capacity or pressure to serve the project, beyond the treatment plant capacity you enter. Costs are planning placeholders, not estimates.</li>
   <li>Nitrogen loading, sensitive receiving waters, aquifer protection areas, public water supply watersheds and FEMA flood zones. Flooding appears only through soil flooding frequency.</li>
   <li>The hydraulic and renovation analysis needed for large systems (DPH over 2,000 gpd, DEEP over 7,500 gpd), and the minimum leaching system spread.</li>
   <li>Zoning minimum lot size and frontage, special permits, overlay districts, easements, rights-of-way and utilities.</li>
@@ -176,7 +177,7 @@ footer.foot{background:var(--navy);color:#fff;font-size:13px;padding:16px}footer
 </div></section>
 
 <section class="band alt" id="use"><div class="wrap prose">
- <h2>How to use it: seven steps</h2>
+ <h2>How to use it: eight steps</h2>
  <ol class="steps">
   <li><b>Describe the development.</b> Under <i>Development</i>, choose Single family or Multifamily and enter units and bedrooms per unit. The box below updates the design flow, the review path and the building size.</li>
   <li><b>Add parcels.</b> Click any parcel on the map (SECOG tax parcels, with statewide parcels outside the region), upload a GeoJSON or CSV under <i>Load parcels</i>, or open a saved project. <i>Load sample sites</i> shows invented examples.</li>
@@ -190,6 +191,13 @@ footer.foot{background:var(--navy);color:#fff;font-size:13px;padding:16px}footer
     <li><b>Lot lines:</b> click an F / S / R tag to change that line between front, side and rear.</li>
    </ul>
   Green means it fits, amber means it fits with a flag, and red means it doesn't fit.</li>
+  <li><b>Compare servicing.</b> Under <i>Water, sewer and costs</i>, map the sewer and water mains near your parcels:
+   <ul>
+    <li><b>Draw:</b> click <i>Draw sewer main</i> or <i>Draw water main</i>, click along the main on the map, then double-click or press the button again to finish. Esc cancels.</li>
+    <li><b>Upload:</b> choose a GeoJSON file of lines in longitude/latitude (WGS84). Pick whether it holds sewer or water mains first.</li>
+    <li>Enter the treatment plant's remaining capacity when you have it, and replace the placeholder unit costs with local numbers.</li>
+   </ul>
+   The parcel's details then show the <i>Servicing options</i> table: sewer + public water, sewer + well, septic + public water and septic + well, whether each works, its planning cost, and which is lowest. The map shows the connection routes and the proposed well with its protective radius.</li>
   <li><b>Save the project</b> so the lookups and your edits can be reopened later or by a colleague.</li>
   <li><b>Export the report</b> for one parcel or for every parcel in the list.</li>
  </ol>
@@ -237,6 +245,17 @@ footer.foot{background:var(--navy);color:#fff;font-size:13px;padding:16px}footer
    <tr><td>Max slope: septic; building; parking grade</td><td>25%; 15%; 8%</td><td>Steeper septic ground is ruled out. Steeper building or parking ground is flagged.</td></tr>
    <tr><td>Septic footprint per 150 gpd</td><td>800 sf</td><td>Area for primary plus 100% reserve. This is a placeholder: set it from an engineer's figure for the system type.</td></tr>
    <tr><td>Rank sewered parcels first; Hide not feasible</td><td>On; Off</td><td>Ranking and filtering of the table.</td></tr>
+   <tr class="grp"><td colspan="3">Water, sewer and costs</td></tr>
+   <tr><td>Treatment plant remaining capacity</td><td>Blank (unknown)</td><td>When entered, sewer options fail if the design flow is larger.</td></tr>
+   <tr><td>Well protective radius</td><td>Auto by demand</td><td>75, 150 or 200 ft (DPH 19-13-B51d by required withdrawal rate). Auto takes the required rate as 2 × average daily flow.</td></tr>
+   <tr><td>Well to watercourse</td><td>50 ft</td><td>Kept between the well and mapped watercourses.</td></tr>
+   <tr><td>Show the on-site well</td><td>On</td><td>Draws the well and its radius on the map.</td></tr>
+   <tr><td>Sewer main and lateral; water main and service</td><td>$450/ft; $350/ft</td><td>Times the route length from the building to the nearest main.</td></tr>
+   <tr><td>Sewer connection; water connection</td><td>$5,000; $4,000 per unit</td><td>Connection or benefit fees.</td></tr>
+   <tr><td>Sewer capacity charge</td><td>$0/gpd</td><td>Times the design flow, where the WPCA charges for capacity.</td></tr>
+   <tr><td>Septic system; on-site well</td><td>$60/gpd; $15,000</td><td>Septic cost scales with design flow.</td></tr>
+   <tr><td>Engineering and permits</td><td>15%</td><td>Added to every option.</td></tr>
+   <tr><td colspan="3" class="note">All cost defaults are placeholders, not regional averages. Set them from local bids, WPCA and water utility fee schedules, or an engineer's estimate.</td></tr>
   </tbody></table></div>
  <h3 class="mt">Per-parcel overrides</h3>
  <p class="lead-in">These are set in a parcel's details or on the map, and apply to that parcel only.</p>
@@ -259,6 +278,7 @@ footer.foot{background:var(--navy);color:#fff;font-size:13px;padding:16px}footer
   <li>everything looked up for it: soils with their shapes, the zoning district, neighboring parcels, watercourses, buildings, NDDB areas, LiDAR slope</li>
   <li>every input and the selected parcel</li>
   <li>hand edits: dragged and turned beds, building position and size, parking shape, per-parcel yards and lot-line roles</li>
+  <li>the sewer and water mains you drew or uploaded</li>
  </ul>
  <p><b>Open project</b> restores the screen exactly as saved, without new lookups, so it also works when a state service is down. Dropping a project file on the parcel upload box also opens it.</p>
  <p class="note">Hand edits are lost on reload unless the project is saved. Share the file to hand a screening to a colleague or consultant. A project with many large parcels can run to several megabytes.</p>
@@ -271,9 +291,9 @@ footer.foot{background:var(--navy);color:#fff;font-size:13px;padding:16px}footer
   <tbody>
    <tr><td><b>Report (print / PDF)</b></td><td>Ranked sites header</td><td>A letter-landscape plan set:
     <ul class="in">
-     <li>A cover sheet with the ranked summary, every assumption and the data sources.</li>
+     <li>A cover sheet with the ranked summary, the servicing cost comparison, every assumption and the data sources.</li>
      <li>One sheet per listed parcel, with the plan drawn at a standard engineering scale (1" = 20' … 2000').</li>
-     <li>On each plan: property and setback lines, the available area, wetland soils, watercourses, buildings, NDDB areas, septic beds with dimensions, the building envelope and footprint, striped parking and yard labels.</li>
+     <li>On each plan: property and setback lines, the available area, wetland soils, watercourses, buildings, NDDB areas, septic beds with dimensions, the building envelope and footprint, striped parking yard labels, mapped sewer and water mains with connection leaders, and the proposed well with its protective radius.</li>
      <li>Leaders giving the distance to each constraint, a required-vs-provided offsets table, numbered notes, a legend and a SECOG title block.</li>
     </ul>
     Before printing, <b>Edit annotations</b> in the report's top bar lets you tidy the sheets:
@@ -411,7 +431,28 @@ Automatic lot: m = ⌈spaces × stall width ÷ 600⌉ modules deep, length = ⌈
   <li><b>Edited dimensions:</b> the drawn length divided by the sheet's scale (96 drawing units per inch), rounded to the foot. They are only as accurate as the points you snap to.</li>
  </ul>
 
- <h3 id="calc-own">9. Bring your own attributes</h3>
+ <h3 id="calc-svc">9. Servicing options and costs</h3>
+ <ul>
+  <li><b>Connection route:</b> a straight line from the nearest point on the building to the nearest drawn or uploaded main. If no sewer main is mapped but the parcel is inside a sewer service area, sewer counts as available with the extension left unpriced.</li>
+  <li><b>Well:</b> the tool tests a 28 × 28 grid of points on the parcel. A point is skipped if it is inside the building, parking or a septic bed, or within 10 ft of the lot line. A spot works if it is at least the protective radius from every septic bed and the set distance from watercourses. It prefers spots whose whole radius stays on the lot, as DPH recommends, then the spot with the most room. With sewer, the well only needs to clear watercourses.</li>
+  <li><b>Costs:</b>
+   <ul>
+    <li>Sewer = route ft × $/ft + units × connection + gpd × capacity charge.</li>
+    <li>Water = route ft × $/ft + units × connection.</li>
+    <li>Septic = gpd × $/gpd. Well = the well cost.</li>
+    <li>Each option adds its two parts, then engineering and permits. The lowest-cost option that works is marked.</li>
+   </ul></li>
+  <li><b>Works?</b>
+   <ul>
+    <li>Sewer works when a main is mapped (or the parcel is sewered) and the design flow fits the plant capacity you entered.</li>
+    <li>Water works when a water main is mapped.</li>
+    <li>Septic works when the layout fits and soils don't rule it out.</li>
+    <li>A well works when a spot meets its radius.</li>
+   </ul></li>
+  <li><b>Public water system flag:</b> 15 or more units, or 25 or more residents, likely makes an on-site well a public water system. That needs DPH source approval and usually treatment, which isn't priced.</li>
+ </ul>
+
+ <h3 id="calc-own">10. Bring your own attributes</h3>
  <p>If your GIS has already overlaid the layers, include these properties (GeoJSON) or columns (CSV). Values you supply are used as given, and missing ones are looked up live:</p>
  <pre>name, sewer (Y/N), septic_rating (Not limited | Somewhat limited | Very limited),
 ksat_min, ksat_max (µm/s), wt_in, rock_in (inches below grade; blank = deeper than 79 in),
@@ -423,6 +464,7 @@ wetland_pct (0–100), nddb (Y/N), coastal (Y/N), area_sf, usable_sf</pre>
  <ul class="refs">
   <li><a href="https://portal.ct.gov/-/media/Departments-and-Agencies/DPH/dph/environmental_health/environmental_engineering/Phase_1_fall_2018/Regulations-Outline-Handout.pdf">CT DPH: Subsurface Sewage Disposal Regulations outline (separating distances and site constraints)</a></li>
   <li><a href="https://portal.ct.gov/-/media/departments-and-agencies/dph/dph/drinking_water/pdf/2022-wsit-dph-subsurface-presentation.pdf">CT DPH: Subsurface sewage disposal presentation (2022)</a></li>
+  <li><a href="https://portal.ct.gov/-/media/departments-and-agencies/dph/dph/environmental_health/201024aminimumsanitaryseparatingdistancespdf.pdf">CT DPH Circular Letter 2010-24a: minimum sanitary separating distances for new potable wells (PHC 19-13-B51d)</a></li>
   <li><a href="https://sdmdataaccess.sc.egov.usda.gov/">USDA NRCS Soil Data Access</a></li>
   <li><a href="https://maps.cteco.uconn.edu/data/flight2023/">CT ECO: 2023 Aerial Imagery and Elevation</a></li>
   <li><a href="https://deepmaps.ct.gov/">CT DEEP GIS Open Data</a></li>
