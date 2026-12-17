@@ -239,25 +239,47 @@ wetland_pct (0–100), nddb (Y/N), coastal (Y/N), area_sf, usable_sf</code></pre
 <footer class="foot"><div class="wrap">&copy; Southeastern Connecticut Council of Governments &middot; <a href="https://secogct.gov">secogct.gov</a></div></footer>
 
 <script type="text/plain" id="rptjs">
-/* Report annotation editing: runs inside the report tab. Labels drag; dimension ends drag and snap to drawn lines, and the
-   distance is re-measured from the sheet's scale (data-k = drawing units per foot); new dimensions by two clicks. */
+/* Report annotation editing: runs inside the report tab. Labels drag and rotate. A dimension keeps its two measured points
+   (anchors, which snap to drawn lines) and an offset: the dimension line slides parallel to them with right-angle extension lines.
+   Distances are re-measured from the sheet's scale (data-k = drawing units per foot). */
 (()=>{const NS='http://www.w3.org/2000/svg',svgs=[...document.querySelectorAll('svg.plan-svg')],orig=new Map(svgs.map(s=>[s,s.innerHTML]));
-let edit=false,adding=null,sel=null,drag=null;
-const bar=document.querySelector('.bar'),$=id=>document.getElementById(id);
+let edit=false,adding=null,sel=null,selT=null,drag=null;
+const bar=document.querySelector('.bar'),$=id=>document.getElementById(id),f1=v=>(+v).toFixed(1);
 bar.insertAdjacentHTML('beforeend','<button id="eEdit" type="button">Edit annotations</button><button id="eAdd" type="button" hidden>Add dimension</button><button id="eDel" type="button" hidden>Delete selected</button><span id="eHint" class="hint"></span>');
 const hint=t=>{$('eHint').textContent=t||''};
-function select(el){if(sel)sel.classList.remove('sel');sel=el;if(sel)sel.classList.add('sel')}
-function handles(g,on){g.querySelectorAll('.hdl').forEach(h=>h.remove());if(!on)return;const ln=g.querySelector('line.dim');if(!ln)return;
- for(const e of ['1','2']){const c=document.createElementNS(NS,'circle');c.setAttribute('class','hdl');c.setAttribute('r','4.5');c.setAttribute('cx',ln.getAttribute('x'+e));c.setAttribute('cy',ln.getAttribute('y'+e));c.dataset.end=e;g.appendChild(c)}}
+const nrm=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[-(b[1]-a[1])/L,(b[0]-a[0])/L]};
+const mk=(tag,cls,at)=>{const e=document.createElementNS(NS,tag);e.setAttribute('class',cls);for(const k in at)e.setAttribute(k,at[k]);return e};
+function geom(g){const ln=g.querySelector('line.dim');
+ if(g.dataset.ax==null){const L=['x1','y1','x2','y2'].map(a=>+ln.getAttribute(a)),ex=g.querySelectorAll('line.ext');let a=[L[0],L[1]],b=[L[2],L[3]];
+  if(ex.length===2){a=[+ex[0].getAttribute('x1'),+ex[0].getAttribute('y1')];b=[+ex[1].getAttribute('x1'),+ex[1].getAttribute('y1')]}
+  const n=nrm(a,b);Object.assign(g.dataset,{ax:a[0],ay:a[1],bx:b[0],by:b[1],off:f1((L[0]-a[0])*n[0]+(L[1]-a[1])*n[1])})}
+ const a=[+g.dataset.ax,+g.dataset.ay],b=[+g.dataset.bx,+g.dataset.by],off=+g.dataset.off||0,n=nrm(a,b);
+ return{a,b,off,n,A:[a[0]+n[0]*off,a[1]+n[1]*off],B:[b[0]+n[0]*off,b[1]+n[1]*off]}}
 function relayout(g){const s=g.ownerSVGElement,k=+s.dataset.k,ln=g.querySelector('line.dim'),t=g.querySelector('text');if(!ln||!t)return;
- const x1=+ln.getAttribute('x1'),y1=+ln.getAttribute('y1'),x2=+ln.getAttribute('x2'),y2=+ln.getAttribute('y2'),L=Math.hypot(x2-x1,y2-y1)||1,dx=+(t.dataset.dx||0),dy=+(t.dataset.dy||0);
+ const {a,b,off,n,A,B}=geom(g);ln.setAttribute('x1',f1(A[0]));ln.setAttribute('y1',f1(A[1]));ln.setAttribute('x2',f1(B[0]));ln.setAttribute('y2',f1(B[1]));
+ let ex=g.querySelectorAll('line.ext');if(ex.length<2){ex.forEach(e=>e.remove());g.insertBefore(mk('line','ext',{}),ln);g.insertBefore(mk('line','ext',{}),ln);ex=g.querySelectorAll('line.ext')}
+ const ov=3*(Math.sign(off)||1);[[a,A],[b,B]].forEach(([p,q],i)=>{const e=ex[i];e.setAttribute('x1',f1(p[0]));e.setAttribute('y1',f1(p[1]));e.setAttribute('x2',f1(q[0]+n[0]*ov));e.setAttribute('y2',f1(q[1]+n[1]*ov));e.style.display=Math.abs(off)<1?'none':''});
+ const L=Math.hypot(B[0]-A[0],B[1]-A[1])||1,dx=+(t.dataset.dx||0),dy=+(t.dataset.dy||0),rot=+(t.dataset.rot||0);
  if(!g.dataset.fixed)t.textContent=Math.round(L/k).toLocaleString('en-US')+"'"+(g.dataset.sfx||'');
- if(g.dataset.kind==='lead'){const ux=(x2-x1)/L,uy=(y2-y1)/L;t.setAttribute('x',(x2+ux*6+dx).toFixed(1));t.setAttribute('y',(y2+uy*6+3+dy).toFixed(1));t.setAttribute('text-anchor',Math.abs(ux)<.3?'middle':ux>0?'start':'end');t.removeAttribute('transform')}
- else{let a=Math.atan2(y2-y1,x2-x1)*180/Math.PI;if(a>90)a-=180;if(a<-90)a+=180;const mx=(x1+x2)/2+dx,my=(y1+y2)/2+dy;
-  t.setAttribute('x',mx.toFixed(1));t.setAttribute('y',(my-3).toFixed(1));t.setAttribute('text-anchor','middle');t.setAttribute('transform','rotate('+a.toFixed(1)+' '+mx.toFixed(1)+' '+my.toFixed(1)+')')}
+ if(g.dataset.kind==='lead'){const ux=(B[0]-A[0])/L,uy=(B[1]-A[1])/L,x=B[0]+ux*6+dx,y=B[1]+uy*6+3+dy;t.setAttribute('x',f1(x));t.setAttribute('y',f1(y));
+  t.setAttribute('text-anchor',Math.abs(ux)<.3?'middle':ux>0?'start':'end');if(rot)t.setAttribute('transform','rotate('+rot+' '+f1(x)+' '+f1(y)+')');else t.removeAttribute('transform')}
+ else{let ang=Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;const mx=(A[0]+B[0])/2+dx,my=(A[1]+B[1])/2+dy;
+  t.setAttribute('x',f1(mx));t.setAttribute('y',f1(my-3));t.setAttribute('text-anchor','middle');t.setAttribute('transform','rotate('+f1(ang+rot)+' '+f1(mx)+' '+f1(my)+')')}
  handles(g,edit)}
+function plain(t){if(t.dataset.t0==null)t.dataset.t0=t.getAttribute('transform')||'';
+ t.setAttribute('transform','translate('+f1(t.dataset.dx||0)+' '+f1(t.dataset.dy||0)+') rotate('+(+t.dataset.rot||0)+' '+t.getAttribute('x')+' '+t.getAttribute('y')+') '+t.dataset.t0)}
+const update=t=>{const g=t.closest('.ann');g?relayout(g):plain(t);placeRot()};
+// anchors: round dots on the measured points; offset: square a quarter along the dimension line, clear of its text
+function handles(g,on){g.querySelectorAll('.hdl').forEach(h=>h.remove());if(!on||!g.querySelector('line.dim'))return;const {a,b,A,B}=geom(g);
+ [a,b].forEach((p,i)=>{const c=mk('circle','hdl',{r:4.5,cx:f1(p[0]),cy:f1(p[1])});c.dataset.end=i?'b':'a';g.appendChild(c)});
+ const r=mk('rect','hdl mid',{x:f1(A[0]*.75+B[0]*.25-4),y:f1(A[1]*.75+B[1]*.25-4),width:8,height:8});r.dataset.mid='1';g.appendChild(r)}
+const pt=(s,x,y)=>{const p=s.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(s.getScreenCTM().inverse())};
+function placeRot(){document.querySelectorAll('.roth').forEach(h=>h.remove());if(!edit||!selT||!selT.isConnected)return;
+ const s=selT.ownerSVGElement,r=selT.getBoundingClientRect(),c=pt(s,r.left+r.width/2,r.top+r.height/2),top=pt(s,r.left+r.width/2,r.top);
+ const h=mk('circle','roth',{r:5,cx:f1(c.x),cy:f1(top.y-12)});h.dataset.cx=c.x;h.dataset.cy=c.y;s.appendChild(h)}
+function select(el,t){if(sel)sel.classList.remove('sel');sel=el;selT=t||null;if(sel)sel.classList.add('sel');placeRot()}
 function setEdit(on){edit=on;document.body.classList.toggle('editing',on);$('eEdit').textContent=on?'Done editing':'Edit annotations';$('eAdd').hidden=$('eDel').hidden=!on;adding=null;select(null);
- hint(on?'Drag a label to move it. Drag a dimension end (dot) to re-measure: it snaps to drawn lines. Double-click text to edit it. Select, then Delete to remove.':'');
+ hint(on?'Drag a label to move it; drag its top dot to rotate ([ ] turn 15°). Drag a dimension\'s round dots to re-anchor (they snap to lines) and its square to slide it closer or farther. Double-click text to edit; Delete removes.':'');
  svgs.forEach(s=>s.querySelectorAll('.ann').forEach(g=>handles(g,on)))}
 $('eEdit').onclick=()=>setEdit(!edit);
 $('eAdd').onclick=()=>{adding={};hint('Click the first point, then the second. Points snap to drawn lines and corners.')};
@@ -265,7 +287,6 @@ $('eDel').onclick=()=>{if(sel){sel.remove();select(null)}};
 addEventListener('beforeprint',()=>setEdit(false));
 svgs.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='sreset';b.textContent='Reset this sheet';
  b.onclick=()=>{s.innerHTML=orig.get(s);select(null);s.querySelectorAll('.ann').forEach(g=>handles(g,edit))};s.closest('.plan').appendChild(b)});
-const pt=(s,e)=>{const p=s.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(s.getScreenCTM().inverse())};
 // snap to corners first, then to the nearest point on property, setback, building, bed, envelope, parking and water lines
 function snap(s,p){const tol=9;let best=null,bd=tol,bv=null,bvd=tol*.8;
  s.querySelectorAll('path.prop,path.setb,path.nbld,path.prim,path.resv,path.pkp,path.envl,path.bld,path.avail,path.wet,path.waterl,path.waterp').forEach(el=>{
@@ -274,26 +295,30 @@ function snap(s,p){const tol=9;let best=null,bd=tol,bv=null,bvd=tol*.8;
    for(const [a,b] of segs){for(const v of [a,b]){const dv=Math.hypot(v[0]-p.x,v[1]-p.y);if(dv<bvd){bvd=dv;bv=v}}
     const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.y-a[1])*dy)/((dx*dx+dy*dy)||1))),q=[a[0]+t*dx,a[1]+t*dy],d=Math.hypot(q[0]-p.x,q[1]-p.y);if(d<bd){bd=d;best=q}}}});
  const r=bv||best;return r?{x:r[0],y:r[1]}:{x:p.x,y:p.y}}
-document.addEventListener('pointerdown',e=>{if(!edit)return;const s=e.target.closest&&e.target.closest('svg.plan-svg');if(!s)return;const p=pt(s,e);
+const deg=(p,c)=>Math.atan2(p.y-c.y,p.x-c.x)*180/Math.PI;
+document.addEventListener('pointerdown',e=>{if(!edit)return;const s=e.target.closest&&e.target.closest('svg.plan-svg');if(!s)return;const p=pt(s,e.clientX,e.clientY);
  if(adding){const q=snap(s,p);if(!adding.p||adding.svg!==s){adding={svg:s,p:q};hint('Now click the second point.');e.preventDefault();return}
-  const g=document.createElementNS(NS,'g');g.setAttribute('class','ann');g.dataset.kind='dim';g.dataset.sfx='';
-  g.innerHTML='<line class="dim" marker-start="url(#ar)" marker-end="url(#ar)" x1="'+adding.p.x.toFixed(1)+'" y1="'+adding.p.y.toFixed(1)+'" x2="'+q.x.toFixed(1)+'" y2="'+q.y.toFixed(1)+'"/><text class="dimt"></text>';
-  s.querySelector('g[clip-path]').appendChild(g);adding=null;relayout(g);select(g);hint('Dimension added. Double-click its text to add a note, such as TO PROP. LINE.');e.preventDefault();return}
- const h=e.target.closest('.hdl');if(h){select(h.parentNode);drag={type:'end',g:h.parentNode,end:h.dataset.end,s};e.preventDefault();return}
- const t=e.target.closest('text');if(t){const g=t.closest('.ann');select(g||t);drag={type:'text',t,g,s,start:p,dx:+(t.dataset.dx||0),dy:+(t.dataset.dy||0)};e.preventDefault();return}
- const a=e.target.closest('.ann');select(a||null)});
-document.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(drag.s,e);
- if(drag.type==='end'){const q=snap(drag.s,p),ln=drag.g.querySelector('line.dim');ln.setAttribute('x'+drag.end,q.x.toFixed(1));ln.setAttribute('y'+drag.end,q.y.toFixed(1));drag.g.querySelectorAll('line.ext').forEach(x=>x.remove());relayout(drag.g);return}
- const t=drag.t,dx=drag.dx+p.x-drag.start.x,dy=drag.dy+p.y-drag.start.y;t.dataset.dx=dx;t.dataset.dy=dy;
- if(drag.g)relayout(drag.g);else{if(t.dataset.t0==null)t.dataset.t0=t.getAttribute('transform')||'';t.setAttribute('transform','translate('+dx.toFixed(1)+' '+dy.toFixed(1)+') '+t.dataset.t0)}});
+  const g=mk('g','ann',{});Object.assign(g.dataset,{kind:'dim',sfx:'',ax:adding.p.x,ay:adding.p.y,bx:q.x,by:q.y,off:0});
+  g.innerHTML='<line class="dim" marker-start="url(#ar)" marker-end="url(#ar)"/><text class="dimt"></text>';
+  s.querySelector('g[clip-path]').appendChild(g);adding=null;relayout(g);select(g,g.querySelector('text'));hint('Dimension added. Drag its square to pull it off the feature; double-click its text to add a note, such as TO PROP. LINE.');e.preventDefault();return}
+ const ro=e.target.closest('.roth');if(ro){const c={x:+ro.dataset.cx,y:+ro.dataset.cy};drag={type:'rot',s,t:selT,c,a0:deg(p,c),r0:+(selT.dataset.rot||0)};e.preventDefault();return}
+ const h=e.target.closest('.hdl');if(h){const g=h.parentNode;select(g,g.querySelector('text'));drag=h.dataset.mid?{type:'off',g,s}:{type:'end',g,end:h.dataset.end,s};e.preventDefault();return}
+ const t=e.target.closest('text');if(t){const g=t.closest('.ann');select(g||t,t);drag={type:'text',t,s,start:p,dx:+(t.dataset.dx||0),dy:+(t.dataset.dy||0)};e.preventDefault();return}
+ const a=e.target.closest('.ann');select(a||null,a&&a.querySelector('text'))});
+document.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(drag.s,e.clientX,e.clientY),g=drag.g;
+ if(drag.type==='end'){const q=snap(drag.s,p);g.dataset[drag.end+'x']=q.x;g.dataset[drag.end+'y']=q.y;relayout(g);placeRot();return}
+ if(drag.type==='off'){const {a,n}=geom(g);g.dataset.off=f1((p.x-a[0])*n[0]+(p.y-a[1])*n[1]);relayout(g);placeRot();return}
+ if(drag.type==='rot'){let r=drag.r0+deg(p,drag.c)-drag.a0;r=e.shiftKey?Math.round(r/15)*15:Math.round(r);r=((r+180)%360+360)%360-180;drag.t.dataset.rot=r;update(drag.t);return}
+ const t=drag.t;t.dataset.dx=drag.dx+p.x-drag.start.x;t.dataset.dy=drag.dy+p.y-drag.start.y;update(t)});
 document.addEventListener('pointerup',()=>{drag=null});
 document.addEventListener('keydown',e=>{if(!edit||document.activeElement.tagName==='INPUT')return;
+ if((e.key==='['||e.key===']')&&selT){selT.dataset.rot=(+(selT.dataset.rot||0))+(e.key===']'?15:-15);update(selT)}
  if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();sel.remove();select(null)}if(e.key==='Escape'){adding=null;select(null);hint('')}});
 document.addEventListener('dblclick',e=>{if(!edit)return;const t=e.target.closest&&e.target.closest('svg.plan-svg text');if(!t)return;e.preventDefault();
  const r=t.getBoundingClientRect(),inp=document.createElement('input');inp.className='tedit';inp.value=t.textContent;inp.style.left=(r.left+scrollX)+'px';inp.style.top=(r.top+scrollY-6)+'px';
  document.body.appendChild(inp);inp.focus();inp.select();let gone=false;
  const done=ok=>{if(gone)return;gone=true;if(ok){const g=t.closest('.ann'),v=inp.value;
-   if(g){const m=v.match(/^\s*[\d,.]+'(.*)$/);if(m){g.dataset.sfx=m[1];delete g.dataset.fixed}else{g.dataset.fixed='1';t.textContent=v}relayout(g)}else t.textContent=v}inp.remove()};
+   if(g){const m=v.match(/^\s*[\d,.]+'(.*)$/);if(m){g.dataset.sfx=m[1];delete g.dataset.fixed}else{g.dataset.fixed='1';t.textContent=v}relayout(g)}else t.textContent=v;placeRot()}inp.remove()};
  inp.addEventListener('keydown',k=>{if(k.key==='Enter')done(true);if(k.key==='Escape')done(false)});inp.addEventListener('blur',()=>done(true))});
 })();
 </script>
@@ -984,10 +1009,11 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #111;padding:2p
 .lg text{font-size:10px}.lg .wet{fill:#e6f0ea}.lg .bld{fill:#bbb}.lg .resv{fill:#eef6ec}
 .plan{position:relative}.sreset{display:none;position:absolute;left:8px;top:8px;font:12px "Golos Text",Arial,sans-serif;padding:4px 10px;border:1px solid #20326e;border-radius:4px;background:#fff;color:#20326e;cursor:pointer}
 .editing .sreset{display:block}.editing svg.plan-svg text{cursor:move}.editing .ann line.dim{cursor:pointer}.hdl{fill:#fff;stroke:#1f73ae;stroke-width:1.6;cursor:crosshair}
+.hdl.mid{fill:#1f73ae;cursor:move}.roth{fill:#fff;stroke:#c0392b;stroke-width:1.6;cursor:grab}
 .sel>line.dim,line.sel{stroke:#1f73ae!important;stroke-width:1.4!important}.sel>text,text.sel{fill:#1f73ae!important}.hint{font-size:13px;opacity:.9}
 .tedit{position:absolute;z-index:9;font:13px Arial,sans-serif;padding:2px 6px;border:2px solid #1f73ae;border-radius:3px;min-width:160px}
 .bar button[hidden]{display:none}
-@media print{body{background:#fff}.bar{display:none}.sheet{margin:0;border-width:1.5px}.hdl,.sreset{display:none!important}}`;
+@media print{body{background:#fff}.bar{display:none}.sheet{margin:0;border-width:1.5px}.hdl,.roth,.sreset{display:none!important}}`;
 async function openReport(sites){if(!sites.length)return;const btn=document.activeElement,w=window.open('','_blank');if(w)w.document.write('<p style="font:16px sans-serif;padding:20px">Building report…</p>');if(btn&&btn.tagName==='BUTTON'){btn.disabled=true;btn.dataset.t=btn.textContent;btn.textContent='Building report…'}
  try{await Promise.all(sites.map(s=>fetchCons(s)));const c=cfg(),rows=sites.map(s=>({s,r:ready(s)?score(s):null})),N=rows.length+1;
   const sheets=rows.map(({s,r},i)=>reportSheet(s,r,c,i+2,N)).join('');
