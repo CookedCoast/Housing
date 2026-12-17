@@ -90,6 +90,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#eef4fb}tbody tr.sel{backgroun
 .crit h3{margin:0 0 4px;font-size:15px;display:flex;justify-content:space-between;gap:8px}
 .crit p{margin:4px 0 0;font-size:14px;color:var(--mute)}
 .flags{margin:10px 0 0;padding-left:18px;font-size:14px}
+.svc{margin:6px 0;background:#fff}.svc th,.svc td{padding:4px 8px}.svc tr.low td{font-weight:700;color:var(--ok)}.lay .flags.note{font-size:13px;margin-top:4px}
 .note{font-size:13px;color:var(--mute)}
 details{font-size:14px}summary{cursor:pointer;font-weight:600;min-height:32px}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
@@ -180,6 +181,22 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
   <label class="chk"><input id="sewerTop" type="checkbox" checked> Rank sewered parcels first</label>
   <label class="chk"><input id="hideBad" type="checkbox"> Hide parcels that aren't feasible</label>
  </div></details>
+
+ <details class="sec" id="sec-util"><summary>Water, sewer and costs</summary><div class="secb">
+  <p class="note" style="margin:0">Draw or upload sewer and water mains to price a connection against an on-site well and septic. Click the map to add points; double-click or press the button again to finish.</p>
+  <div class="btns"><button id="drawSew" type="button" aria-pressed="false">Draw sewer main</button><button id="drawWat" type="button" aria-pressed="false">Draw water main</button></div>
+  <div class="row2"><label>Upload mains (GeoJSON lines, WGS84)<input id="upMains" type="file" accept=".geojson,.json"></label><label>Upload as<select id="upKind"><option value="sewer">Sewer mains</option><option value="water">Water mains</option></select></label></div>
+  <span class="note" id="mainsNote"></span>
+  <div class="btns"><button id="clrSew" type="button">Clear sewer mains</button><button id="clrWat" type="button">Clear water mains</button></div>
+  <label>Treatment plant remaining capacity, gpd<input id="plantCap" type="number" min="0" placeholder="unknown"></label>
+  <div class="row2"><label>Well protective radius, ft<select id="wellR"><option value="auto">Auto by demand</option><option>75</option><option>150</option><option>200</option></select></label><label>Well to watercourse, ft<input id="wellWater" type="number" min="0" value="50"></label></div>
+  <label class="chk"><input id="showWell" type="checkbox" checked> Show the on-site well on the map</label>
+  <p class="note">Planning unit costs. These are placeholders: replace them with local numbers.</p>
+  <div class="row2"><label>Sewer main and lateral, $/ft<input id="cSewFt" type="number" min="0" value="450"></label><label>Water main and service, $/ft<input id="cWatFt" type="number" min="0" value="350"></label>
+   <label>Sewer connection, $/unit<input id="cSewU" type="number" min="0" value="5000"></label><label>Water connection, $/unit<input id="cWatU" type="number" min="0" value="4000"></label>
+   <label>Sewer capacity charge, $/gpd<input id="cSewGpd" type="number" min="0" value="0"></label><label>Septic system, $/gpd of design flow<input id="cSep" type="number" min="0" value="60"></label>
+   <label>On-site well, $<input id="cWell" type="number" min="0" value="15000"></label><label>Engineering and permits, %<input id="cEng" type="number" min="0" value="15"></label></div>
+ </div></details>
 </aside>
 
 <section aria-label="Map" id="mapSec">
@@ -189,7 +206,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
  </div>
  <div id="map"></div>
  <div id="legendBox"><div class="legend">
-  <span><i class="dot s-sewer"></i>Sewer available</span><span><i class="dot s-ok"></i>Septic feasible</span>
+  <span><i class="dot" style="background:#8a5a2b;height:4px;border-radius:0"></i>Sewer main</span><span><i class="dot" style="background:#1f6fb2;height:4px;border-radius:0"></i>Water main</span><span><i class="dot" style="border:2px dashed #1f6fb2;background:none"></i>On-site well and its protective radius</span><span><i class="dot s-sewer"></i>Sewer available</span><span><i class="dot s-ok"></i>Septic feasible</span>
   <span><i class="dot s-warn"></i>Septic constrained</span><span><i class="dot s-bad"></i>Not feasible</span><span><i class="dot s-pend"></i>Not yet screened</span>
   <span><i class="dot" style="background:var(--ok)"></i>Septic layout, selected parcel (solid primary, light reserve; red = doesn’t fit)</span><span><i class="dot" style="background:linear-gradient(90deg,#c02820,#f0b429,#228b40);width:40px"></i>Septic suitability, poor to best (gray: ruled out, incl. slopes over the limit)</span><span><i class="dot" style="border:2px dashed var(--navy)"></i>Usable land after offsets</span><span><i class="dot" style="background:var(--warn)"></i>Bed over a building or NDDB area</span><span><i class="dot" style="background:#3b3f8f"></i>New building footprint</span><span><i class="dot" style="background:#5f6670"></i>Parking (drag corners to reshape)</span><span><i class="dot" style="border:2px dashed #5b3c88"></i>Building envelope (yards, offsets, septic)</span><span><i class="dot" style="background:var(--water)"></i>Watercourses</span><span><i class="dot" style="background:#555"></i>Buildings</span><span><i class="dot" style="border:2px dotted #7a3fa0"></i>NDDB area</span>
  </div>
@@ -339,7 +356,7 @@ const L_PARCEL='https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/servic
 const M2SF=10.7639;
 const W_DEF={soil:25,gw:20,rock:15,eco:15,off:15,coast:10};
 const W_LBL={soil:'Soil',gw:'Groundwater',rock:'Bedrock',eco:'Wetland/NDDB',off:'Offsets',coast:'Coastal'};
-const S={type:'sf',sites:[],sel:null,live:null,clickMode:false,w:{...W_DEF},seq:0};
+const S={type:'sf',sites:[],sel:null,live:null,clickMode:false,w:{...W_DEF},seq:0,mains:{sewer:[],water:[]},mainsV:0,draw:null,dpts:[]};
 const hasTurf=typeof turf!=='undefined', hasL=typeof L!=='undefined';
 const num=v=>{if(v===null||v===undefined||v==='')return null;const n=+v;return isFinite(n)?n:null};
 const yn=v=>{if(v===null||v===undefined||v==='')return null;const s=String(v).trim().toLowerCase();return ['y','yes','true','1'].includes(s)?true:['n','no','false','0'].includes(s)?false:null};
@@ -350,7 +367,8 @@ const clamp=(x,a=0,b=100)=>Math.max(a,Math.min(b,x));
 /* ---------- inputs ---------- */
 function cfg(){return{units:Math.max(1,num($('units').value)||1),br:Math.max(1,num($('br').value)||1),gpdBr:num($('gpdBr').value)||150,
  bottomIn:num($('bottomIn').value)??18,setback:num($('setback').value)??10,wetBuf:num($('wetBuf').value)??50,waterBuf:num($('waterBuf').value)??50,beds:$('beds').value,maxSlope:num($('maxSlope').value)??25,bldSlope:num($('bldSlope').value)??15,pkGrade:num($('pkGrade').value)??8,flr:num($('flr').value)||1200,stories:Math.max(1,num($('stories').value)||2),upl:num($('upl').value),stairs:num($('stairs').value)??0,stairSf:num($('stairSf').value)??200,circ:num($('circ').value)??0,elev:$('elev').checked,pkRatio:num($('pkRatio').value)??0,pkN:num($('pkN').value),sw:num($('sw').value)||9,sd:num($('sd').value)||18,aisle:num($('aisle').value)||24,pkSet:num($('pkSet').value)??10,sepB:num($('sepB').value)??25,ydef:{f:num($('yf').value)??30,s:num($('ys').value)??15,r:num($('yr').value)??30},fp:num($('fp').value)||800,
- sewerTop:$('sewerTop').checked,hideBad:$('hideBad').checked}}
+ sewerTop:$('sewerTop').checked,hideBad:$('hideBad').checked,plantCap:num($('plantCap').value),wellR:$('wellR').value,wellWater:num($('wellWater').value)??50,showWell:$('showWell').checked,
+ cSewFt:num($('cSewFt').value)??0,cWatFt:num($('cWatFt').value)??0,cSewU:num($('cSewU').value)??0,cWatU:num($('cWatU').value)??0,cSewGpd:num($('cSewGpd').value)??0,cSep:num($('cSep').value)??0,cWell:num($('cWell').value)??0,cEng:num($('cEng').value)??0}}
 function flow(c){return (S.type==='sf'?1:c.units)*c.br*c.gpdBr}
 function path(q){return q>7500?{k:'DEEP',t:'DEEP subsurface discharge permit'}:q>=2000?{k:'DPH',t:'DPH large-system plan approval'}:{k:'Local',t:'Local director of health'}}
 function renderFlow(){const c=cfg(),q=flow(c),p=path(q),P=program(c);
@@ -372,7 +390,9 @@ if(hasL){map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41
    renderer:L.canvas({pane:'parcels'}),style:()=>({color:'#222',weight:.7,opacity:.8,fill:false})}).addTo(map):null;
  $('pl').addEventListener('change',e=>plines&&(e.target.checked?plines.addTo(map):map.removeLayer(plines)));
  layer=L.featureGroup().addTo(map);
+ map.on('dblclick',()=>{if(S.draw)finishDraw()});
  map.on('click',async e=>{if(!hasTurf)return;/* any click picks the parcel under it */const ll=[e.latlng.lng,e.latlng.lat];
+  if(S.draw){S.dpts.push(ll);(S.dline||(S.dline=L.polyline([],{color:MAIN_COL[S.draw],weight:3,dashArray:'6 4'}).addTo(map))).setLatLngs(S.dpts.map(q=>[q[1],q[0]]));return}
   if(S.live){try{const q=(url,fields)=>fetch(url+'/query',{method:'POST',body:new URLSearchParams({f:'geojson',geometry:ll.join(','),geometryType:'esriGeometryPoint',inSR:'4326',
      spatialRel:'esriSpatialRelIntersects',outFields:fields,outSR:'4326',geometryPrecision:'6',returnGeometry:'true'})}).then(r=>r.json()).then(j=>j.features||[]);
    // SECOG tax parcels first; the statewide CAMA layer covers clicks outside the region.
@@ -711,6 +731,50 @@ function parkingHTML(s){const P=s.pfp;if(!P)return'';const c=cfg(),B=s.bfp,z=s.c
  <p class="note">Kept ${fmt(c.pkSet)} ft from lot lines and the septic beds, and off wetland and watercourse offsets and the building. Drag a corner to reshape, click + to add a corner, double-click a corner to remove it, or drag the center handle. Building plus parking covers ${impPct==null?'—':fmt(impPct,1)+'%'} of the lot${impMax!=null?` (zoning impervious limit ${fmt(impMax)}%)`:''}.</p>
  ${flag||P.steep?`<ul class="flags">${flag?`<li>Building plus parking is over the ${fmt(impMax)}% impervious coverage limit</li>`:''}${P.steep?`<li>Parking averages ${fmt(P.slope.avg)}% slope, over the ${fmt(c.pkGrade)}% grade limit</li>`:''}</ul>`:''}
  ${P.manual?'<div class="btns"><button id="pkAuto" type="button">Reset parking shape</button></div>':''}</div>`}
+/* ---------- water and sewer servicing ---------- */
+// Mains are drawn or uploaded by the user (no statewide line data). Routes run straight from the building to the nearest main.
+// shortcut: straight-line route, not along the road; good enough to compare options, upgrade with a road network if costs drive decisions.
+const MAIN_COL={sewer:'#8a5a2b',water:'#1f6fb2'};
+function nearMain(s,kind,from){const ms=S.mains[kind];if(!ms.length)return null;const tgt=turf.centroid(from||s.f);let b=null;
+ for(const m of ms){const p=turf.nearestPointOnLine(m,tgt,{units:'feet'});if(!b||p.properties.dist<b.properties.dist)b=p}
+ const e=from?turf.nearestPointOnLine(turf.polygonToLine(from),b,{units:'feet'}):tgt;
+ return{a:e.geometry.coordinates,b:b.geometry.coordinates,ft:from?e.properties.dist:turf.distance(tgt,b,{units:'feet'})}}
+// DPH 19-13-B51d: 75 ft under 10 gpm, 150 ft at 10-50 gpm, 200 ft over 50 gpm; required rate taken as 2 × average daily flow.
+const wellGpm=c=>flow(c)*2/1440,wellRad=c=>c.wellR!=='auto'?+c.wellR:wellGpm(c)<10?75:wellGpm(c)<=50?150:200;
+function placeWell(s,c,fp){const R=wellRad(c),k=[R,c.wellWater,fp?fp.k:'-',s.bfp?.k||'',s.pfp?.area||'',!!s.cons].join('|');s.wls=s.wls||{};
+ const slot=fp?'sep':'sew';if(s.wls[slot]?.k===k)return s.wls[slot];
+ const [x0,y0,x1,y1]=turf.bbox(s.f),n=28,src=fp?fp.beds.flatMap(b=>lines(b.full)):[],wat=(s.cons?.water||[]).flatMap(lines),edge=lines(s.f),avoid=[s.bfp?.g,s.pfp?.g].filter(Boolean);
+ const dm=(p,ls)=>ls.length?Math.min(...ls.map(l=>turf.pointToLineDistance(p,l,{units:'feet'}))):Infinity;let best=null;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const p=[x0+(i+.5)*(x1-x0)/n,y0+(j+.5)*(y1-y0)/n];
+  if(!turf.booleanPointInPolygon(p,s.f)||avoid.some(a=>turf.booleanPointInPolygon(p,a))||fp&&fp.beds.some(b=>turf.booleanPointInPolygon(p,b.full)))continue;
+  const dE=dm(p,edge);if(dE<10)continue;const dS=dm(p,src),dW=dm(p,wat),ok=dS>=R&&dW>=c.wellWater,onLot=dE>=R;
+  // feasible first, then a radius kept on the lot, then the most room; infeasible spots rank by how close they come
+  const sc=(ok?4:0)+(onLot?2:0)+(ok?Math.min(dS,dW,dE)/1e5:Math.min(dS/R,dW/c.wellWater,1));if(!best||sc>best.sc)best={sc,c:p,dS,dW,dE,ok,onLot}}
+ return s.wls[slot]={k,R,...(best||{c:turf.pointOnFeature(s.f).geometry.coordinates,ok:false,onLot:false,none:true})}}
+const money=v=>'$'+fmt(Math.round(v/1000)*1000);
+function services(s,c,r){const q=flow(c),U=S.type==='sf'?1:c.units,eng=1+c.cEng/100,sew=r?r.st==='sewer':s.d.sewer===true;
+ const fp=s.fp&&!sew?s.fp:placeSeptic(s,c,r?r.need:q/150*c.fp),B=s.bfp,sm=nearMain(s,'sewer',B?.g),wm=nearMain(s,'water',B?.g),wS=placeWell(s,c,fp),w0=placeWell(s,c,null);
+ const capOk=c.plantCap==null||q<=c.plantCap,pws=U>=15||U*c.br>=25;
+ const sewer={ok:(!!sm||sew)&&capOk,cost:(sm?sm.ft*c.cSewFt:0)+U*c.cSewU+q*c.cSewGpd,
+  why:!sm&&!sew?'no sewer main mapped':(sm?`${fmt(sm.ft)} ft to the drawn main`:'inside a sewer service area; draw the main to price the extension')+(capOk?c.plantCap==null?'; plant capacity not entered':`; plant has ${fmt(c.plantCap)} gpd left`:`; ${fmt(q)} gpd exceeds the plant's ${fmt(c.plantCap)} gpd left`)};
+ const water={ok:!!wm,cost:(wm?wm.ft*c.cWatFt:0)+U*c.cWatU,why:wm?`${fmt(wm.ft)} ft to the drawn main`:'no water main mapped'};
+ const sep={ok:fp.fits&&r?.st!=='bad',cost:q*c.cSep,why:fp.fits?(r?.st==='bad'?'soils rule septic out':'the septic layout fits'):'the septic layout doesn’t fit'};
+ const well=w=>({ok:w.ok,cost:c.cWell,why:w.none?'no room for a well':`${w.R} ft radius ${w.ok?(w.onLot?'fits on the lot':'fits, but crosses the lot line'):fp&&w===wS?'can’t clear the septic and watercourses':'can’t clear the watercourses'}`});
+ const ws=well(wS),w0s=well(w0);
+ const opts=[['Sewer + public water',sewer,water],['Sewer + well',sewer,w0s],['Septic + public water',sep,water],['Septic + well',sep,ws]].map(([name,a,b])=>({name,ok:a.ok&&b.ok,cost:(a.cost+b.cost)*eng}));
+ const low=opts.filter(o=>o.ok).sort((a,b)=>a.cost-b.cost)[0]||null;
+ return{opts,low,sewer,water,sep,ws,w0s,sm,wm,well:sew?w0:wS,pws,q,U}}
+function drawServices(s,c,r){const v=services(s,c,r);
+ for(const [k,m] of [['sewer',v.sm],['water',v.wm]])if(m)L.polyline([m.a,m.b].map(q=>[q[1],q[0]]),{color:MAIN_COL[k],weight:2.5,dashArray:'3 5'}).bindTooltip(`${k==='sewer'?'Sewer':'Water'} connection · ${fmt(m.ft)} ft`).addTo(layer);
+ if(c.showWell){const w=v.well,col=w.ok?MAIN_COL.water:cssv('--bad');
+  L.circle([w.c[1],w.c[0]],{radius:w.R*.3048,color:col,weight:1.5,dashArray:'6 5',fill:false,interactive:false}).addTo(layer);
+  L.circleMarker([w.c[1],w.c[0]],{radius:5,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).bindTooltip(`On-site well · ${w.R} ft protective radius${w.ok?'':' (can’t be met)'}${w.ok&&!w.onLot?' (crosses the lot line)':''}`).addTo(layer)}}
+function servicesHTML(s,r){if(!hasTurf)return'';const c=cfg(),v=services(s,c,r);
+ return `<div class="lay"><p><b>Servicing options</b> (planning costs, including ${fmt(c.cEng)}% engineering and permits)${v.low?`: <b>${v.low.name}</b> is lowest at about ${money(v.low.cost)}.`:': none works with the mains mapped so far.'}</p>
+ <table class="svc"><thead><tr><th>Option</th><th>Works?</th><th class="n">Cost</th></tr></thead><tbody>${v.opts.map(o=>`<tr${o===v.low?' class="low"':''}><td>${o.name}</td><td>${o.ok?'Yes':'No'}</td><td class="n">${money(o.cost)}</td></tr>`).join('')}</tbody></table>
+ <ul class="flags note"><li>Sewer: ${esc(v.sewer.why)}.</li><li>Public water: ${esc(v.water.why)}.</li><li>Septic: ${esc(v.sep.why)}.</li><li>Well with septic: ${esc(v.ws.why)}. Well with sewer: ${esc(v.w0s.why)}.</li>
+ ${v.pws&&S.type==='mf'?'<li>15 or more units, or 25 or more residents, likely makes an on-site well a public water system: DPH source approval and treatment, not priced here.</li>':''}</ul>
+ <p class="note">Well radius ${wellRad(c)} ft (${c.wellR==='auto'?`auto: about ${fmt(wellGpm(c),1)} gpm required, DPH 75/150/200 ft by rate`:'set'}). Routes run straight from the building to the nearest main; neighbours' wells and septic systems aren’t checked.</p></div>`}
 async function runAll(){const btn=$('run');btn.disabled=true;const todo=S.sites.filter(s=>s.st!=='done');let n=0;
  const work=async()=>{while(todo.length){const s=todo.shift();s.st='busy';try{await lookup(s);s.st='done'}catch(e){s.st='err';s.err=e.message}
   n++;$('runNote').textContent=`Screened ${n} site${n>1?'s':''}…`;update()}};
@@ -825,7 +889,8 @@ function update(refit){renderFlow();Object.keys(W_DEF).forEach(k=>{S.w[k]=+$('w_
  if(layer){layer.clearLayers();for(const {s,r} of R){const st=s.st==='err'?'bad':r?r.st:'pend';const col=cssv(COL[st]);
   L.geoJSON(s.f,{style:{color:col,weight:S.sel===s.id?4:2,fillColor:col,fillOpacity:S.sel===s.id?(UI.heat!==false?0:.12):.3}}).bindTooltip(`${esc(s.name)} · ${ST_TXT[st]}${r?' · '+fmt(r.total):''}`).on('click',()=>select(s.id,false)).addTo(layer);if(hasTurf&&S.sel!==s.id){const c=turf.centroid(s.f).geometry.coordinates;L.circleMarker([c[1],c[0]],{radius:S.sel===s.id?9:6,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).bindTooltip(esc(s.name)).on('click',()=>select(s.id,false)).addTo(layer)}}
   const sel=R.find(x=>x.s.id===S.sel);
-  if(sel&&hasTurf){const sew=sel.r?sel.r.st==='sewer':sel.s.d.sewer===true;if(!sew)drawLayout(sel.s,c,sel.r?sel.r.need:flow(c)/150*c.fp);drawBuilding(sel.s,c,sew?null:sel.s.fp);const pk=placeParking(sel.s,c,sew?null:sel.s.fp,sel.s.bfp);if(pk)drawParking(sel.s,c,pk)}
+  for(const k of ['sewer','water'])for(const m of S.mains[k])L.geoJSON(m,{interactive:false,style:{color:MAIN_COL[k],weight:4,opacity:.9}}).addTo(layer);
+  if(sel&&hasTurf){const sew=sel.r?sel.r.st==='sewer':sel.s.d.sewer===true;if(!sew)drawLayout(sel.s,c,sel.r?sel.r.need:flow(c)/150*c.fp);drawBuilding(sel.s,c,sew?null:sel.s.fp);const pk=placeParking(sel.s,c,sew?null:sel.s.fp,sel.s.bfp);if(pk)drawParking(sel.s,c,pk);drawServices(sel.s,c,sel.r)}
   if(refit)fit()}
  renderDetail()}
 function fit(){if(layer&&layer.getLayers().length)map.fitBounds(layer.getBounds(),{padding:[30,30],maxZoom:17})}
@@ -846,7 +911,7 @@ function layoutHTML(s){const fp=s.fp;if(!fp)return'';const n=fp.beds.length,warn
  <div class="btns">${fp.manual?'<button id="autoPlace" type="button">Place automatically</button>':''}<button id="reportOne" type="button">Report for this parcel</button></div></div>`}
 function renderDetail(){const s=S.sites.find(x=>x.id===S.sel);if(!s){$('detail').innerHTML='';return}
  if(s.st==='err'){$('detail').innerHTML=`<p class="note">Lookup failed for ${esc(s.name)}: ${esc(s.err)}</p>`;return}
- if(!ready(s)){$('detail').innerHTML=`<p class="note">${esc(s.name)} hasn't been screened yet. Run the GIS lookups or supply attributes. Until then the layout on the map leaves out wetland soils.</p>${layoutHTML(s)}${buildingHTML(s)}${parkingHTML(s)}`;return}
+ if(!ready(s)){$('detail').innerHTML=`<p class="note">${esc(s.name)} hasn't been screened yet. Run the GIS lookups or supply attributes. Until then the layout on the map leaves out wetland soils.</p>${layoutHTML(s)}${buildingHTML(s)}${parkingHTML(s)}${servicesHTML(s,null)}`;return}
  const r=score(s),d=s.d,k=r.k,c=cfg();
  const crit=[
   ['Soil / permeability',r.sc.soil,`NRCS septic rating: ${esc(d.septic||'not rated')}. Ksat ${fmt(d.ksat_min,1)}–${fmt(d.ksat_max,1)} µm/s between 25 and 152 cm.`+(s.evalOn?` Evaluated on ${esc(s.evalOn)}.`:'')],
@@ -857,7 +922,7 @@ function renderDetail(){const s=S.sites.find(x=>x.id===S.sel);if(!s){$('detail')
   ['Coastal zone',r.sc.coast,d.coastal?'Inside the CT Coastal Boundary.':'Outside the Coastal Boundary.']];
  $('detail').innerHTML=`<h2 style="margin-top:18px">${esc(s.name)} <span class="pill s-${r.st}">${ST_TXT[r.st]}</span></h2>
  <p class="note">${fmt(r.q)} gpd · ${r.st==='sewer'?'Sewer: '+esc(d.sewerTxt||'inside a connected sewer service area')+'. Confirm capacity and allocation with the WPCA. Septic scores are shown for reference.':esc(path(r.q).t)}</p>
- ${r.st!=='sewer'?layoutHTML(s):''}${buildingHTML(s)}${parkingHTML(s)}
+ ${r.st!=='sewer'?layoutHTML(s):''}${buildingHTML(s)}${parkingHTML(s)}${servicesHTML(s,r)}
  <div class="detail">${crit.map(([t,v,p])=>`<div class="crit"><h3><span>${t}</span><span>${fmt(v)}</span></h3>${bar(v)}<p>${p}</p></div>`).join('')}</div>
  ${r.flags.length?`<p style="margin:12px 0 0;font-weight:700;color:var(--bad)">Not feasible for septic because:</p><ul class="flags">${r.flags.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}
  ${r.soft.length?`<p style="margin:12px 0 0;font-weight:700">Flags to check</p><ul class="flags">${r.soft.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}
@@ -874,7 +939,7 @@ function lines(f){if(!f)return[];const g=f.geometry||f;if(/Line/.test(g.type))re
 // Shortest gap from a bed to any of the given lines: sample the bed's corners and edge midpoints.
 function gap(bed,ls){const r=bed.full.geometry.coordinates[0],pts=[];for(let i=0;i<4;i++){pts.push(r[i]);pts.push([(r[i][0]+r[i+1][0])/2,(r[i][1]+r[i+1][1])/2])}
  let best=null;for(const l of ls)for(const p of pts){const n=turf.nearestPointOnLine(l,p,{units:'feet'});if(!best||n.properties.dist<best.d)best={d:n.properties.dist,a:p,b:n.geometry.coordinates}}return best}
-function sheetSVG(s,c,fp,U,B,PK){const [x0,y0,x1,y1]=turf.bbox(s.f),lon0=(x0+x1)/2,lat0=(y0+y1)/2,kx=FTDEG*Math.cos(lat0*Math.PI/180);
+function sheetSVG(s,c,fp,U,B,PK,V){const [x0,y0,x1,y1]=turf.bbox(s.f),lon0=(x0+x1)/2,lat0=(y0+y1)/2,kx=FTDEG*Math.cos(lat0*Math.PI/180);
  const PW=690,PH=615,inNeed=Math.max((x1-x0)*kx/((PW-100)/96),(y1-y0)*FTDEG/((PH-90)/96));
  const SC=SCALES.find(v=>v>=inNeed)||Math.ceil(inNeed/1000)*1000,k=96/SC;  // svg px per foot
  const P=([lng,lat])=>[PW/2+(lng-lon0)*kx*k,PH/2-(lat-lat0)*FTDEG*k].map(v=>+v.toFixed(1));
@@ -926,6 +991,9 @@ function sheetSVG(s,c,fp,U,B,PK){const [x0,y0,x1,y1]=turf.bbox(s.f),lon0=(x0+x1)
  function lead(g,name){const [ax,ay]=P(g.a),[bx,by]=P(g.b),L=Math.hypot(bx-ax,by-ay)||1,ux=(bx-ax)/L,uy=(by-ay)/L,tx=bx+ux*6,ty=by+uy*6+3;
   return `<g class="ann" data-kind="lead" data-sfx=" TO ${esc(name)}"><line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" class="dim" marker-start="url(#ar)" marker-end="url(#ar)"/>`+
    `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" class="dimt lead" text-anchor="${Math.abs(ux)<.3?'middle':ux>0?'start':'end'}">${fmt(g.d)}' TO ${name}</text></g>`}
+ if(V){for(const k of ['sewer','water'])for(const m of S.mains[k])out.push(`<path d="${d(m)}" class="${k==='sewer'?'smain':'wmain'}"/>`);
+  if(c.showWell){const w=V.well,wc=P(w.c);out.push(`<path d="${d(turf.circle(w.c,w.R,{units:'feet',steps:64}))}" class="wellr"/><circle cx="${wc[0]}" cy="${wc[1]}" r="3.5" class="wellp"/>`,T(wc[0],wc[1]-7,`PROPOSED WELL (${w.R}' RADIUS)`,{cls:'pkt'}))}
+  for(const [m,name] of [[V.sm,'SEWER MAIN'],[V.wm,'WATER MAIN']])if(m&&m.ft>0.5)out.push(lead({a:m.a,b:m.b,d:m.ft},name))}
  // north arrow + graphic scale
  const sb=[0,1,2].map(i=>`<rect x="${24+i*48}" y="${PH-30}" width="48" height="7" class="${i%2?'sbw':'sbb'}"/>`).join('');
  out.push(`<g class="na"><path d="M${PW-40} 58 L${PW-30} 30 L${PW-20} 58 L${PW-30} 52Z"/><text x="${PW-30}" y="24" text-anchor="middle" class="nt">N</text></g>`,
@@ -938,7 +1006,7 @@ function sheetSVG(s,c,fp,U,B,PK){const [x0,y0,x1,y1]=turf.bbox(s.f),lon0=(x0+x1)
  <clipPath id="cl"><rect x="0" y="0" width="${PW}" height="${PH}"/></clipPath></defs>
  <g clip-path="url(#cl)">${out.join('\n')}</g></svg>`,SC}}
 function reportSheet(s,r,c,n,N){const sewer=r?r.st==='sewer':s.d.sewer===true,need=r?r.need:flow(c)/150*c.fp,q=flow(c),U=usableGeom(s,c);
- const fp=sewer?null:placeSeptic(s,c,need),B=placeBuilding(s,c,fp),PK=placeParking(s,c,fp,B),{svg,SC}=sheetSVG(s,c,fp,U,B,PK),d=s.d,k=r?.k;
+ const fp=sewer?null:placeSeptic(s,c,need),B=placeBuilding(s,c,fp),PK=placeParking(s,c,fp,B),V=services(s,c,r),{svg,SC}=sheetSVG(s,c,fp,U,B,PK,V),d=s.d,k=r?.k;
  const gapOf=ls=>fp&&ls.length?fp.beds.map(b=>gap(b,ls)?.d).filter(x=>x!=null).reduce((a,b)=>Math.min(a,b),Infinity):null;
  const con=s.cons||{};const off=[['Property line',c.setback,gapOf(lines(s.f)),1],['Wetland soils',c.wetBuf,gapOf((s.wetPolys||[]).flatMap(lines)),0],
   ['Watercourse',c.waterBuf,gapOf((con.water||[]).flatMap(lines)),0]].filter(o=>o[2]!=null&&o[2]!==Infinity);
@@ -959,17 +1027,18 @@ function reportSheet(s,r,c,n,N){const sewer=r?r.st==='sewer':s.d.sewer===true,ne
   `Zoning: ${con.zone?`${esc(con.zone.ZoneAlias||con.zone.ZONECLASS||'')} (${esc(con.zone.TownName||'')})`:'district not found'}; yards front ${fmt(B.env.y.f)}', side ${fmt(B.env.y.s)}', rear ${fmt(B.env.y.r)}'${B.env.y.edited?' (set for this parcel: '+['f','s','r'].filter(k=>B.env.y.src[k]==='parcel').map(k=>({f:'front',s:'side',r:'rear'})[k]).join(', ')+')':B.env.y.known?'':' (defaults)'}${B.env.unknownStreet?'; street side unknown, largest yard used there':''}${B.env.edgesEdited?'; lot line roles (front/side/rear) set by hand':''}.`,
   ...B.flags.map(f=>'ZONING: '+f[0].toUpperCase()+f.slice(1)+'.'),
   ...(PK?[`Parking: ${PK.need} spaces needed; ${PK.manual?'drawn':'automatic'} lot ${fmt(PK.area)} sf stripes ${PK.cap} stalls (${fmt(c.sw)}' × ${fmt(c.sd)}', ${fmt(c.aisle)}' aisles)${PK.enough?'':' (TOO FEW)'}${PK.ok?'':'; runs outside the allowed area'}${PK.slope?`; slope ${fmt(PK.slope.avg)}% avg${PK.steep?' (OVER '+fmt(c.pkGrade)+'% GRADE LIMIT)':''}`:''}; kept ${fmt(c.pkSet)}' from lot lines and septic.`]:[]),
+  `Servicing: ${V.low?`lowest is ${V.low.name}, about ${money(V.low.cost)}`:'no option works with the mains mapped'} (all options on the cover). Well radius ${wellRad(c)}'${V.well.ok?'':', CANNOT BE MET'}.`,
   ...(onBld?['A bed is drawn over an existing building, assumed to be removed.']:[]),...(inN?['A bed is inside an NDDB area: NDDB review needed.']:[])];
  return `<section class="sheet"><div class="plan">${svg}</div>
  <aside class="side"><h3>Offsets</h3><table><tr><th>From beds to</th><th>Req'd</th><th>Provided</th></tr>
  ${off.map(([n,req,got,pl])=>`<tr><td>${n}</td><td>${fmt(req)}'</td><td class="${got+0.5>=req?'ok':'no'}">${!pl&&got>250?'none within 250\'':fmt(got)+'\''}</td></tr>`).join('')||'<tr><td colspan="3">—</td></tr>'}
  <tr><th>From building to</th><th>Req'd</th><th>Provided</th></tr>${boff.map(([n,req,got])=>`<tr><td>${n}</td><td>${fmt(req)}'</td><td class="${got+0.5>=req?'ok':'no'}">${fmt(got)}'</td></tr>`).join('')}</table>
  <h3>Notes</h3><ol>${notes.map(x=>`<li>${x}</li>`).join('')}</ol>
- <h3>Legend</h3><svg class="lg" viewBox="0 0 230 146" width="2.4in"><g class="lgk">
+ <h3>Legend</h3><svg class="lg" viewBox="0 0 230 162" width="2.4in"><g class="lgk">
   <line x1="4" y1="8" x2="40" y2="8" class="prop"/><text x="48" y="11">Property line</text><line x1="4" y1="24" x2="40" y2="24" class="setb"/><text x="48" y="27">Lot-line setback</text>
   <rect x="4" y="34" width="36" height="10" class="avail"/><text x="48" y="43">Available area after offsets</text><rect x="4" y="50" width="36" height="10" class="prim"/><text x="48" y="59">Primary leaching area</text>
   <rect x="4" y="66" width="36" height="10" class="resv"/><text x="48" y="75">Reserve area</text><rect x="4" y="82" width="36" height="10" class="wet"/><text x="48" y="91">Wetland soils</text>
-  <line x1="4" y1="104" x2="40" y2="104" class="waterl"/><text x="48" y="107">Watercourse</text><rect x="130" y="82" width="20" height="10" class="bld"/><text x="156" y="91">Building</text><rect x="130" y="98" width="20" height="10" class="nddb"/><text x="156" y="107">NDDB</text><rect x="4" y="114" width="36" height="10" class="nbld"/><text x="48" y="123">Proposed building</text><line x1="130" y1="119" x2="150" y2="119" class="envl"/><text x="156" y="123">Envelope</text><rect x="4" y="130" width="36" height="10" class="pkp"/><text x="48" y="139">Parking</text></g></svg></aside>
+  <line x1="4" y1="104" x2="40" y2="104" class="waterl"/><text x="48" y="107">Watercourse</text><rect x="130" y="82" width="20" height="10" class="bld"/><text x="156" y="91">Building</text><rect x="130" y="98" width="20" height="10" class="nddb"/><text x="156" y="107">NDDB</text><rect x="4" y="114" width="36" height="10" class="nbld"/><text x="48" y="123">Proposed building</text><line x1="130" y1="119" x2="150" y2="119" class="envl"/><text x="156" y="123">Envelope</text><rect x="4" y="130" width="36" height="10" class="pkp"/><text x="48" y="139">Parking</text><line x1="130" y1="135" x2="150" y2="135" class="smain"/><text x="156" y="139">Sewer main</text><line x1="4" y1="152" x2="40" y2="152" class="wmain"/><text x="48" y="155">Water main</text><circle cx="140" cy="151" r="6" class="wellr"/><circle cx="140" cy="151" r="2" class="wellp"/><text x="156" y="155">Well + radius</text></g></svg></aside>
  <footer class="tb"><div class="tb1"><b>SECOG</b><span>Southeastern Connecticut Council of Governments</span><span>Wastewater feasibility screening</span></div>
  <div class="tb2"><b>${esc(s.name)}</b><span>${esc(id||' ')}</span><span>${fmt(s.areaSf)} sf (${fmt((s.areaSf||0)/43560,2)} ac) · ${esc(st)}${r?' · score '+fmt(r.total):''}</span></div>
  <div class="tb3"><span>SCALE 1" = ${SC}'</span><span>${new Date().toLocaleDateString('en-US')}</span><span>SHEET ${n} OF ${N}</span></div>
@@ -978,12 +1047,15 @@ function reportCover(rows,c,N){const q=flow(c);
  return `<section class="sheet cover"><div class="cv"><h1>Wastewater feasibility screening</h1><p class="sub">${S.type==='sf'?'Single-family':'Multifamily'}: ${S.type==='sf'?'1 unit':fmt(c.units)+' units'} × ${c.br} bedrooms · ${fmt(q)} gpd · ${esc(path(q).t)}</p>
  <table class="sum"><tr><th>#</th><th>Parcel</th><th>Status</th><th>Score</th><th>Septic layout</th><th>Building</th><th>Sheet</th></tr>
  ${rows.map(({s,r},i)=>{const fp=s.fp,sew=r?r.st==='sewer':s.d.sewer===true;return `<tr><td>${i+1}</td><td>${esc(s.name)}</td><td>${r?ST_TXT[r.st]:'Not screened'}</td><td>${r?fmt(r.total):'—'}</td><td>${sew?'Sewer':fp?`${fp.n} × ${fmt(fp.L)}' × ${fmt(fp.W)}' · ${fp.fits?'fits':'does not fit'}`:'—'}</td><td>${s.bfp?`${fmt(s.bfp.area)} sf × ${s.bfp.prog.lv} · ${s.bfp.ok?'fits':'does not fit'}${s.bfp.flags.length?' · zoning flag':''}${s.pfp?` · ${s.pfp.cap}/${s.pfp.need} parking`:''}`:'—'}</td><td>${i+2}</td></tr>`}).join('')}</table>
+ <h3>Servicing cost comparison (planning level)</h3><table class="sum"><tr><th>Parcel</th>${['Sewer + public water','Sewer + well','Septic + public water','Septic + well'].map(x=>`<th>${x}</th>`).join('')}</tr>
+ ${rows.map(({s,r})=>{const V=services(s,c,r);return `<tr><td>${esc(s.name)}</td>${V.opts.map(o=>`<td${o===V.low?' style="font-weight:700"':''}>${o.ok?money(o.cost)+(o===V.low?' (lowest)':''):'n/a'}</td>`).join('')}</tr>`}).join('')}</table>
  <h3>Assumptions</h3><ul>
  <li>Planning flow ${c.gpdBr} gpd per bedroom; septic area ${fmt(c.fp)} sf per 150 gpd including a 100% reserve; beds kept 3:1 where they fit, split up to 8 beds and 10 ft apart (Septic beds: ${esc(c.beds)}).</li>
- <li>Horizontal offsets kept: lot line ${c.setback} ft, wetland soils ${c.wetBuf} ft, watercourses ${c.waterBuf} ft. Automatic placement also avoids buildings and NDDB areas. Wells, slopes, foundations and drains are not checked.</li>
+ <li>Horizontal offsets kept: lot line ${c.setback} ft, wetland soils ${c.wetBuf} ft, watercourses ${c.waterBuf} ft. Automatic placement also avoids buildings and NDDB areas. Slopes over the limits are avoided; foundations, drains and neighbours' wells are not checked.</li>
  <li>Vertical: leaching bottom ${c.bottomIn} in below grade; 18 in to seasonal high groundwater (24 in at 2,000 gpd and up, coastal or very permeable soils); 48 in to ledge.</li>
  <li>Review path by design flow: under 2,000 gpd local health; 2,000–7,500 gpd DPH; over 7,500 gpd DEEP.</li>
  <li>Building: ${fmt(c.flr)} sf units, ${c.upl?fmt(c.upl)+' per level':c.stories+' levels'}, ${c.stairs} stair core${c.stairs===1?'':'s'} of ${fmt(c.stairSf)} sf, ${fmt(c.circ)}% corridors and walls${c.elev?', elevator':''}; 11 ft a level for height; envelope = zoning front, side and rear yards (SECOG zoning; ${c.ydef.f}/${c.ydef.s}/${c.ydef.r} ft where none recorded; some parcels set by hand, noted on their sheets), wetland and watercourse offsets, and ${c.sepB} ft from the septic beds (DPH: 25 ft from foundation drains upslope or beside, 50 ft downslope). The street side is the lot edge with no neighbouring parcel.</li></ul>
+ <ul><li>Servicing costs (placeholders unless set locally): sewer main and lateral $${fmt(c.cSewFt)}/ft, connection $${fmt(c.cSewU)}/unit, capacity charge $${fmt(c.cSewGpd)}/gpd; water main and service $${fmt(c.cWatFt)}/ft, connection $${fmt(c.cWatU)}/unit; septic $${fmt(c.cSep)}/gpd; well $${fmt(c.cWell)}; plus ${fmt(c.cEng)}% engineering and permits. Mains drawn or uploaded by the user (${S.mains.sewer.length} sewer, ${S.mains.water.length} water lines); routes straight from the building to the nearest main. Plant remaining capacity: ${c.plantCap==null?'not entered':fmt(c.plantCap)+' gpd'}. Well radius ${wellRad(c)} ft per DPH 19-13-B51d (75/150/200 ft by required rate, taken as 2 × average daily flow), ${fmt(c.wellWater)} ft from watercourses; neighbours' wells and septic not checked. n/a = doesn't work with the mains, soils or space mapped.</li></ul>
  <h3>Data sources</h3><ul class="src"><li>Soils: USDA NRCS SSURGO via Soil Data Access</li><li>Sewer service areas, NDDB areas, Coastal Boundary, Connecticut Hydrography Set (1:24,000): CT DEEP</li>
  <li>Building footprints: CT 2D Building Footprints (2023 LiDAR)</li><li>Parcels: SECOG Tax Parcels; CT CAMA and Parcel Layer outside the region</li></ul>
  <p class="disc">Planning screen only, not for construction. Results come from statewide GIS data and assumptions above, not site investigation.</p></div>
@@ -991,7 +1063,7 @@ function reportCover(rows,c,N){const q=flow(c);
 const REPORT_CSS=`@page{size:11in 8.5in;margin:.35in}*{box-sizing:border-box}body{margin:0;background:#d9dde3;font:11px/1.35 "Archivo Narrow","Arial Narrow",Arial,sans-serif;color:#111}
 .bar{position:sticky;top:0;background:#20326e;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;font:14px "Golos Text",Arial,sans-serif;z-index:2}.bar button{font:inherit;padding:6px 14px;border:0;border-radius:4px;background:#76b053;color:#fff;cursor:pointer}
 .sheet{width:10.3in;height:7.8in;margin:16px auto;background:#fff;border:2px solid #111;display:grid;grid-template-columns:7.35in 2.95in;grid-template-rows:1fr 1.05in;page-break-after:always;break-after:page;overflow:hidden}
-.plan{border-right:1.5px solid #111;padding:6px;display:flex;align-items:center;justify-content:center}.side{padding:6px 9px;overflow:hidden;font-size:9.5px;line-height:1.25}.side li{margin:1px 0}.side h3{margin:4px 0 3px}.side .lg{width:2.15in}.side th,.side td{padding:1px 4px}
+.plan{border-right:1.5px solid #111;padding:6px;display:flex;align-items:center;justify-content:center}.side{padding:6px 9px;overflow:hidden;font-size:9.5px;line-height:1.25}.side li{margin:1px 0}.side h3{margin:4px 0 3px}.side .lg{width:2in}.side th,.side td{padding:1px 4px}
 h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin:6px 0 4px;border-bottom:1px solid #111}ol,ul{margin:0;padding-left:16px}li{margin:2px 0}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #111;padding:2px 4px;text-align:left}td.ok{font-weight:700}td.no{font-weight:700;color:#b3261e}
 .tb{grid-column:1/-1;border-top:2px solid #111;display:grid;grid-template-columns:2.2in 3.4in 1.6in 1fr}.tb>div{border-right:1.5px solid #111;padding:6px 8px;display:flex;flex-direction:column;gap:2px}.tb>div:last-child{border:0}
@@ -1004,6 +1076,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #111;padding:2p
 .bld{fill:url(#hb);stroke:#333;stroke-width:1}.waterl{fill:none;stroke:#1f73ae;stroke-width:2}.waterp{fill:#d6e8f6;stroke:#1f73ae;stroke-width:1}
 .envl{fill:none;stroke:#5b3c88;stroke-width:1.3;stroke-dasharray:12 3 2 3 2 3}.nbld{fill:#c9cbe6;stroke:#2b2f73;stroke-width:1.8}.yardt{font-size:7.5px;font-weight:700;fill:#5b3c88;letter-spacing:.04em;paint-order:stroke;stroke:#fff;stroke-width:3px}.bldt{font-size:8px;font-weight:700;fill:#2b2f73;letter-spacing:.05em}
 .pkp{fill:#e4e6ea;stroke:#5f6670;stroke-width:1.2;stroke-dasharray:6 3}.stl{fill:none;stroke:#7d838c;stroke-width:.45}.pkt{paint-order:stroke;stroke:#fff;stroke-width:3px;font-size:8px;font-weight:700;fill:#3d434b;letter-spacing:.05em}
+.smain{fill:none;stroke:#8a5a2b;stroke-width:2.6}.wmain{fill:none;stroke:#1f6fb2;stroke-width:2.6;stroke-dasharray:12 3 2 3}.wellr{fill:none;stroke:#1f6fb2;stroke-width:1;stroke-dasharray:6 4}.wellp{fill:#1f6fb2}
 .prim{fill:#dfeedd;stroke:#1d5d3a;stroke-width:1.6}.resv{fill:url(#hr);stroke:#1d5d3a;stroke-width:1.2;stroke-dasharray:5 3}
 .dim{stroke:#111;stroke-width:.7}.ext{stroke:#111;stroke-width:.5}.na path{fill:#111}.sbb{fill:#111}.sbw{fill:#fff;stroke:#111;stroke-width:.8}
 .lg text{font-size:10px}.lg .wet{fill:#e6f0ea}.lg .bld{fill:#bbb}.lg .resv{fill:#eef6ec}
@@ -1030,13 +1103,14 @@ async function openReport(sites){if(!sites.length)return;const btn=document.acti
 const KEEP=['id','name','f','areaSf','props','d','st','err','sample','soils','evalOn','noUpland','bestPolys','wetPolys','cons','manual','bman','yov','eov','pk','bsize','slope'];
 function saveProject(){const inputs={};document.querySelectorAll('aside input:not([type=file]),aside select').forEach(el=>{if(el.id)inputs[el.id]=el.type==='checkbox'?el.checked:el.value});
  const sites=S.sites.map(s=>Object.fromEntries(KEEP.filter(k=>s[k]!==undefined).map(k=>[k,k==='st'&&s.st==='busy'?'pend':s[k]])));
- const doc={type:'wastewater-siting-project',version:1,saved:new Date().toISOString(),siteType:S.type,inputs,sel:S.sel,sites};
+ const doc={type:'wastewater-siting-project',version:1,saved:new Date().toISOString(),siteType:S.type,inputs,sel:S.sel,sites,mains:S.mains};
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(doc)],{type:'application/json'}));
  a.download=`wastewater-screening-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function openProject(doc){if(doc?.type!=='wastewater-siting-project'||!Array.isArray(doc.sites))throw new Error('this isn’t a saved wastewater screening project');
  setType(doc.siteType==='mf'?'mf':'sf');  // first, so the saved stories and units win over its defaults
  for(const [id,v] of Object.entries(doc.inputs||{})){const el=$(id);if(!el||el.type==='file')continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v}
  S.sites=doc.sites.filter(x=>x&&x.f&&x.f.geometry).map(x=>({...x,st:x.st==='busy'?'pend':x.st,d:x.d||{},props:x.props||{}}));
+ S.mains={sewer:doc.mains?.sewer||[],water:doc.mains?.water||[]};mainsNote();
  S.seq=Math.max(0,...S.sites.map(x=>+String(x.id).replace(/\D/g,'')||0));S.sel=S.sites.some(x=>x.id===doc.sel)?doc.sel:null;
  $('runNote').textContent=`Opened ${S.sites.length} parcel${S.sites.length===1?'':'s'} saved ${doc.saved?new Date(doc.saved).toLocaleString('en-US'):''}.`;update(true)}
 $('saveProj').addEventListener('click',saveProject);
@@ -1077,6 +1151,24 @@ $('demo').addEventListener('click',()=>{addSites(SAMPLE.map(([n,lon,lat,ac,p])=>
 $('tSF').addEventListener('click',()=>setType('sf'));$('tMF').addEventListener('click',()=>setType('mf'));
 document.querySelectorAll('aside input:not([type=file])').forEach(i=>i.addEventListener('input',()=>update()));
 $('run').addEventListener('click',runAll);
+function mainsNote(){const n=k=>S.mains[k].length;$('mainsNote').textContent=n('sewer')||n('water')?`${n('sewer')} sewer and ${n('water')} water main line${n('sewer')+n('water')===1?'':'s'} mapped.`:'';
+ for(const [id,k,t] of [['drawSew','sewer','sewer'],['drawWat','water','water']]){$(id).setAttribute('aria-pressed',S.draw===k);$(id).textContent=S.draw===k?`Finish ${t} main`:`Draw ${t} main`}}
+const mainsChanged=()=>{S.mainsV++;for(const x of S.sites)x.wls=null;mainsNote();update()};
+function finishDraw(){const pts=S.dpts.filter((q,i,a)=>!i||turf.distance(q,a[i-1],{units:'feet'})>1);  // a double-click also lands two clicks
+ if(S.draw&&pts.length>1)S.mains[S.draw].push(turf.lineString(pts));S.draw=null;S.dpts=[];if(S.dline){map.removeLayer(S.dline);S.dline=null}
+ if(map){map.doubleClickZoom.enable();map.getContainer().style.cursor=''}mainsChanged()}
+function startDraw(k){const was=S.draw;if(was)finishDraw();if(was===k||!map)return;S.draw=k;map.doubleClickZoom.disable();map.getContainer().style.cursor='crosshair';mainsNote()}
+$('drawSew').addEventListener('click',()=>startDraw('sewer'));$('drawWat').addEventListener('click',()=>startDraw('water'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.draw){S.dpts=[];finishDraw()}});
+$('clrSew').addEventListener('click',()=>{S.mains.sewer=[];mainsChanged()});$('clrWat').addEventListener('click',()=>{S.mains.water=[];mainsChanged()});
+$('upMains').addEventListener('change',async e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;
+ try{const j=JSON.parse(await fl.text()),fs=(j.type==='FeatureCollection'?j.features:[j.type==='Feature'?j:{type:'Feature',geometry:j,properties:{}}]).filter(f=>f&&f.geometry&&/LineString/.test(f.geometry.type));
+  const ls=fs.flatMap(f=>turf.flatten(f).features).map(f=>turf.lineString(f.geometry.coordinates.map(q=>[+q[0],+q[1]])));
+  if(!ls.length)throw new Error('no line features found');
+  const [x0,y0,x1,y1]=turf.bbox(turf.featureCollection(ls));if(x0<-75||x1>-70||y0<40||y1>43)throw new Error('the coordinates aren’t longitude/latitude in Connecticut; export as WGS84 (EPSG:4326)');
+  S.mains[$('upKind').value].push(...ls);mainsChanged();$('mainsNote').textContent+=` Added ${ls.length} from ${fl.name}.`}
+ catch(err){$('mainsNote').textContent='Could not read that file: '+err.message}});
+$('wellR').addEventListener('change',()=>update());
 $('clickAdd').addEventListener('click',()=>{S.clickMode=!S.clickMode;$('clickAdd').setAttribute('aria-pressed',S.clickMode);$('clickAdd').textContent=S.clickMode?'Click the map to add circles…':'Add circle sites by click';if(map)map.getContainer().style.cursor=S.clickMode?'crosshair':''});
 const UI=(()=>{try{return JSON.parse(localStorage.getItem('ww-ui'))||{}}catch(e){return{}}})();
 const saveUI=()=>{try{const {max,...keep}=UI;localStorage.setItem('ww-ui',JSON.stringify(keep))}catch(e){}};
