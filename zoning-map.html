@@ -59,7 +59,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 {
 const URL_='https://services6.arcgis.com/c8bwOPjaFB6olbad/arcgis/rest/services/Zoning_public_0cbc5bef4b974348a124240af384c110/FeatureServer/0';
 // Zones_Gen coded domain values, in planning-map colours
-const CATS=[['Residential','#f6d55c'],['Mixed Use','#f28e2b'],['Commercial','#e15759'],['Industrial','#9c6ad1'],['Institutional','#4e79a7'],['Agricultural','#b5cf6b'],['Open Space','#2e8b57'],['Other','#bdbdbd']];
+const SF='Single-family only';  // derived from AllowedUses, not a Zones_Gen value
+const CATS=[[SF,'#fdf0b5'],['Residential','#f6d55c'],['Mixed Use','#f28e2b'],['Commercial','#e15759'],['Industrial','#9c6ad1'],['Institutional','#4e79a7'],['Agricultural','#b5cf6b'],['Open Space','#2e8b57'],['Other','#bdbdbd']];
 const COL=Object.fromEntries(CATS);
 const on=new Set(CATS.map(c=>c[0]));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -73,7 +74,13 @@ const base={
 };
 base.streets.addTo(map);
 
-const style=f=>({color:'#333',weight:.6,fillColor:COL[f.properties.Zones_Gen]||COL.Other,fillOpacity:.6});
+const permOf=au=>{au=String(au||'').toLowerCase();const i=au.indexOf('special permit:');return i<0?au:au.slice(0,i)};
+const HOME=/residen|dwelling|single|\bone-|1.family|detached|rural/;
+const MULTI=/multi.?family|two.family|apartment|duplex|townhouse|attached|multiple.dwelling|elderly housing|affordable|middle housing/;
+// Residential zone whose permitted uses allow homes but no two-family or larger (accessory units don't count).
+const sfOnly=p=>{const m=permOf(p.AllowedUses).replace(/accessory[^,;]*|adus?\b/g,'');return p.Zones_Gen==='Residential'&&HOME.test(m)&&!MULTI.test(m)};
+const cat=p=>sfOnly(p)?SF:COL[p.Zones_Gen]?p.Zones_Gen:'Other';
+const style=f=>{const c=cat(f.properties);return on.has(c)?{color:'#333',weight:.6,fillColor:COL[c],fillOpacity:.6}:{stroke:false,fill:false}};
 const layer=L.esri.featureLayer({url:URL_,simplifyFactor:.35,precision:6,style,
   fields:['OBJECTID','ZONECLASS','ZONEDESC','ZoneAlias','TownName','Zones_Gen','ZoneAcres','MinLotSizeAC','MinLotSizeSF','Max_Height_ft','FAR','Min_Frontage_ft','Min_Front_Yard_ft','Min_Side_Yard_ft','Min_Rear_Yard_ft','Max_Lot_CoverageBLDGs','Max_Lot_CoverageALLIMPV','MaxDensity_UnitsPerAC','Purpose','CorePurpose','AllowedUses','NoteableAllowedUses','SpecialNotes','SourceURL','Link','FileLink']
 }).addTo(map);
@@ -86,7 +93,7 @@ $('pl').addEventListener('change',e=>e.target.checked?parcels.addTo(map):map.rem
 layer.on('loading',()=>$('status').textContent='Loading zones…');
 layer.on('load',()=>$('status').textContent='Live data from the zoning service.');
 layer.on('requesterror',e=>$('status').textContent='Could not reach the zoning service: '+(e.message||'error'));
-layer.on('mouseover',e=>e.layer.setStyle({weight:2.5,color:'#000'}));
+layer.on('mouseover',e=>{if(on.has(cat(e.layer.feature.properties)))e.layer.setStyle({weight:2.5,color:'#000'})});
 layer.on('mouseout',e=>layer.resetStyle(e.layer));
 
 const num=(v,u='')=>v==null||v===''?null:Number(v).toLocaleString(undefined,{maximumFractionDigits:2})+u;
@@ -105,8 +112,8 @@ const atPt=(url,ll,o)=>post(url,{geometry:`${ll.lng},${ll.lat}`,geometryType:'es
 const VERD={fits:['Fits','#2e8b57'],check:['Check','#d08a10'],no:['Unlikely','#b23b3b']};
 // Development types read from AllowedUses ("Permitted: …; Special permit: …") plus zone type and purpose text.
 const TYPES=[
-  ['home','Single-family home',/residen|dwelling|single.family|rural/],
-  ['multi','Two-family, townhouses or apartments',/multi.?family|two.family|apartment|duplex|townhouse|attached|multiple.dwelling|elderly housing|affordable/],
+  ['home','Single-family home',HOME],
+  ['multi','Two-family, townhouses or apartments',MULTI],
   ['mixed','Mixed use (homes above shops)',/mixed|village|downtown|waterfront|center/],
   ['comm','Shops, restaurants or services',/commerc|retail|business|shopping|service|highway/],
   ['office','Offices or research',/office|research|professional|medical/],
@@ -134,8 +141,7 @@ function buildout(z,lotSF){
 }
 function suggest(z,b,sewer,vacant){
   const txt=[z.Zones_Gen,z.ZONEDESC,z.Purpose,z.CorePurpose,z.AllowedUses,z.NoteableAllowedUses].join(' ').toLowerCase();
-  const au=String(z.AllowedUses||'').toLowerCase(),i=au.indexOf('special permit:');
-  const perm=i<0?au:au.slice(0,i),spec=i<0?'':au.slice(i);
+  const au=String(z.AllowedUses||'').toLowerCase(),perm=permOf(au),spec=au.slice(perm.length);
   const out=[];const small=b.ratio!=null&&b.ratio<1;
   const lotNote=small?`Lot is ${Math.round(b.ratio*100)}% of the ${num(b.minLot)} sf minimum, so it may be a pre-existing nonconforming lot or need a variance.`:'';
   for(const [k,label,re] of TYPES){
@@ -151,7 +157,7 @@ function suggest(z,b,sewer,vacant){
       if(!sewer)v='check';
       if(b.units===0)v='no';
       why.push(sewer?'In a sewered area, which is what usually allows more homes per acre.':'No public sewer mapped here, so density depends on septic capacity. Run the parcel through Wastewater Siting.');
-      if(b.units!=null)why.push(`Zone rules allow about ${b.units} units on this lot.`);
+      if(b.units!=null)why.push(`Zone rules allow up to about ${b.units} units on this lot.`);
       if(small){v='check';why.push(lotNote)}
     }else{
       if(small){v='check';why.push(lotNote)}
@@ -233,20 +239,21 @@ async function analyze(ll){
 map.on('click',e=>analyze(e.latlng));
 
 function where(){
-  const named=[...on].filter(c=>c!=='Other').map(c=>`'${q(c)}'`);
-  const all=CATS.filter(c=>c[0]!=='Other').map(c=>`'${q(c[0])}'`);
+  const named=[...on].filter(c=>c!=='Other'&&c!==SF).map(c=>`'${q(c)}'`);
+  if(on.has(SF)&&!on.has('Residential'))named.push("'Residential'");  // style hides the rest
+  const all=CATS.filter(c=>c[0]!=='Other'&&c[0]!==SF).map(c=>`'${q(c[0])}'`);
   const parts=[];
   if(named.length)parts.push(`Zones_Gen IN (${named.join(',')})`);
   if(on.has('Other'))parts.push(`(Zones_Gen IS NULL OR Zones_Gen NOT IN (${all.join(',')}))`);
   let w=parts.length?'('+parts.join(' OR ')+')':'1=0';
   const t=$('town').value;
   if(t)w+=` AND TownName='${q(t)}'`;
-  return w;
+  return w+" AND (ZONECLASS IS NULL OR ZONECLASS NOT IN ('ROW','BRIDGE'))";  // road polygons, not districts
 }
 const apply=()=>layer.setWhere(where());
 
 $('cats').innerHTML=CATS.map(([c,col],i)=>`<label class="cat"><input type="checkbox" id="c${i}" checked data-c="${esc(c)}"><span class="sw" style="background:${col}"></span>${esc(c)}</label>`).join('');
-$('cats').addEventListener('change',e=>{const c=e.target.dataset.c;e.target.checked?on.add(c):on.delete(c);apply()});
+$('cats').addEventListener('change',e=>{const c=e.target.dataset.c;e.target.checked?on.add(c):on.delete(c);apply();layer.setStyle(style)});
 
 $('bm').addEventListener('click',e=>{
   const b=e.target.dataset.b;if(!b)return;
