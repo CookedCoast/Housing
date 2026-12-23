@@ -93,8 +93,16 @@ $('pl').addEventListener('change',e=>e.target.checked?parcels.addTo(map):map.rem
 layer.on('loading',()=>$('status').textContent='Loading zones…');
 layer.on('load',()=>$('status').textContent='Live data from the zoning service.');
 layer.on('requesterror',e=>$('status').textContent='Could not reach the zoning service: '+(e.message||'error'));
-layer.on('mouseover',e=>{if(on.has(cat(e.layer.feature.properties)))e.layer.setStyle({weight:2.5,color:'#000'})});
-layer.on('mouseout',e=>layer.resetStyle(e.layer));
+function tip(p){
+  const lot=p.MinLotSizeSF?num(p.MinLotSizeSF,' sf'):num(p.MinLotSizeAC,' ac');
+  const facts=[lot&&'Min lot '+lot,p.Max_Height_ft&&'Height '+num(p.Max_Height_ft,' ft'),p.MaxDensity_UnitsPerAC!=null&&num(p.MaxDensity_UnitsPerAC,' units/ac')].filter(Boolean);
+  const name=p.ZoneAlias||p.ZONEDESC;
+  return `<b>${esc(p.ZONECLASS||'Zone')}</b>${name&&name!==p.ZONECLASS?' · '+esc(name):''}<br>${esc(p.TownName||'')} · ${esc(cat(p))}`+(facts.length?`<br>${esc(facts.join(' · '))}`:'');
+}
+// Hidden categories stay on the map unstyled, so only visible zones get the highlight and tooltip.
+layer.on('mouseover',e=>{const p=e.layer.feature.properties;if(!on.has(cat(p)))return;
+  e.layer.setStyle({weight:2.5,color:'#000'});e.layer.bindTooltip(tip(p),{sticky:true,direction:'top',offset:[0,-8]}).openTooltip(e.latlng)});
+layer.on('mouseout',e=>{layer.resetStyle(e.layer);e.layer.unbindTooltip()});
 
 const num=(v,u='')=>v==null||v===''?null:Number(v).toLocaleString(undefined,{maximumFractionDigits:2})+u;
 const link=(v,t)=>/^https?:\/\//i.test(v||'')?`<a href="${esc(v)}" target="_blank" rel="noopener">${esc(t)}</a>`:null;
