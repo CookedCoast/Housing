@@ -44,6 +44,9 @@ legend{font-weight:800;font-size:14px;margin-bottom:6px;color:var(--navy);text-t
 .mapbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .mapbar button{min-height:38px;padding:4px 14px;font-size:14px}.mapbar button[aria-pressed=true]{background:var(--navy);color:#fff}
 .mapbar .chk{margin-left:auto}
+.addr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;position:relative}.addr input{flex:1 1 260px;min-height:38px;font-size:15px;padding:4px 10px}.addr button{min-height:38px;padding:4px 16px}
+.addrlist{position:absolute;top:44px;left:0;right:0;z-index:1200;background:#fff;border:1px solid var(--line,#ccd);box-shadow:0 4px 14px rgba(0,0,0,.15)}.addrlist button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:#fff;color:inherit;padding:8px 12px;min-height:0;font-weight:400}.addrlist button:hover,.addrlist button:focus{background:#eef3fa}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .grid.notools{grid-template-columns:minmax(0,1fr)}.grid.notools>aside{display:none}
 .grid.notools #map{height:clamp(420px,72vh,860px)}
 body.max{overflow:hidden}
@@ -200,6 +203,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13px}
 </aside>
 
 <section aria-label="Map" id="mapSec">
+ <form class="addr" id="addrForm" role="search" aria-label="Find an address"><label for="addrQ" class="vh">Address</label><input id="addrQ" type="search" placeholder="Search an address or place in Connecticut" autocomplete="street-address"><button type="submit">Find</button><span id="addrMsg" class="note" role="status"></span><div id="addrList" class="addrlist" hidden></div></form>
  <div class="mapbar" role="toolbar" aria-label="Map view">
   <button id="tgTools" aria-pressed="true" aria-controls="tools">Tools</button><button id="tgLegend" aria-pressed="true" aria-controls="legendBox">Legend</button><button id="tgMax" aria-pressed="false">Full-screen map</button>
   <label class="chk"><input type="checkbox" id="heat" checked> Best-spot shading</label><label class="chk" style="margin-left:0"><input type="checkbox" id="pl" checked> SECOG parcel lines</label>
@@ -1151,6 +1155,20 @@ $('demo').addEventListener('click',()=>{addSites(SAMPLE.map(([n,lon,lat,ac,p])=>
 $('tSF').addEventListener('click',()=>setType('sf'));$('tMF').addEventListener('click',()=>setType('mf'));
 document.querySelectorAll('aside input:not([type=file])').forEach(i=>i.addEventListener('input',()=>update()));
 $('run').addEventListener('click',runAll);
+/* address search: Esri World Geocoder, limited to Connecticut; zooms and pans only, the parcel is added by clicking it */
+const GEOCODE='https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates';let addrPin=null;
+function goAddr(c){$('addrList').hidden=true;$('addrQ').value=c.address;if(!map)return;const ll=[c.location.y,c.location.x];
+ map.setView(ll,c.score>=90&&/Point|Address|Subaddress/.test(c.attributes?.Addr_type||'')?19:16);if(addrPin)map.removeLayer(addrPin);
+ addrPin=L.marker(ll,{interactive:false,keyboard:false}).addTo(map);$('addrMsg').textContent='Click the parcel to add it.'}
+$('addrForm').addEventListener('submit',async e=>{e.preventDefault();const q=$('addrQ').value.trim();if(!q)return;$('addrMsg').textContent='Searching…';$('addrList').hidden=true;
+ try{const u=GEOCODE+'?'+new URLSearchParams({f:'json',SingleLine:q,maxLocations:6,outFields:'Addr_type',outSR:4326,searchExtent:'-73.73,40.95,-71.78,42.06',countryCode:'USA',location:'-72.1,41.45'});
+  const j=await(await fetch(u)).json();if(j.error)throw new Error(j.error.message);const cs=(j.candidates||[]).filter(c=>c.score>=70);
+  if(!cs.length){$('addrMsg').textContent='No Connecticut match. Try adding the town.';return}
+  if(cs.length===1||cs[0].score>=98&&cs[1]?.score<cs[0].score){$('addrMsg').textContent='';goAddr(cs[0]);return}
+  $('addrMsg').textContent=`${cs.length} matches:`;$('addrList').innerHTML=cs.map((c,i)=>`<button type="button" data-i="${i}">${esc(c.address)}</button>`).join('');$('addrList').hidden=false;
+  $('addrList').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('addrMsg').textContent='';goAddr(cs[+b.dataset.i])});$('addrList').querySelector('button').focus()}
+ catch(err){$('addrMsg').textContent='Address search is unavailable: '+err.message}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('addrList').hidden=true});
 function mainsNote(){const n=k=>S.mains[k].length;$('mainsNote').textContent=n('sewer')||n('water')?`${n('sewer')} sewer and ${n('water')} water main line${n('sewer')+n('water')===1?'':'s'} mapped.`:'';
  for(const [id,k,t] of [['drawSew','sewer','sewer'],['drawWat','water','water']]){$(id).setAttribute('aria-pressed',S.draw===k);$(id).textContent=S.draw===k?`Finish ${t} main`:`Draw ${t} main`}}
 const mainsChanged=()=>{S.mainsV++;for(const x of S.sites)x.wls=null;mainsNote();update()};
