@@ -125,6 +125,8 @@ button:focus-visible{outline:3px solid var(--glass);outline-offset:2px}
 .chips b{display:block;font-size:14px;margin-top:3px}
 .cc .done{justify-content:center}
 @media(prefers-reduced-motion:reduce){.flair,.burst,.win .cc,.lose .cc{animation:none}.flair{transition:none}}
+.ls{font-weight:700}.ls-d{color:var(--good)}.ls-p{color:#1f6b35}.ls-r{color:var(--coral)}
+.codebox{width:100%;height:84px;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px;font:12px ui-monospace,Menlo,monospace;background:var(--card);color:var(--ink);-webkit-user-select:text;user-select:text;word-break:break-all}
 #sheet h2{margin:0 0 4px;font-size:22px}
 #sheet h3{margin:16px 0 6px;font-size:15px}
 .row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:14px}
@@ -161,7 +163,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--coral)}
     <button class="fab" id="zin" aria-label="Zoom in">+</button>
     <button class="fab" id="zout" aria-label="Zoom out">−</button>
     <button class="fab" id="fit" aria-label="Show whole city">⤢</button>
-    <button class="fab" id="flood" aria-label="Show flood zones">≈</button>
+    <button class="fab" id="flood" aria-label="Show flood risk">≈</button>
     <button class="fab" id="brush" aria-label="Brush size">1×</button>
     <button class="fab" id="infoB" aria-label="About this game">i</button>
   </div>
@@ -202,15 +204,25 @@ input[type=range]{width:100%;height:36px;accent-color:var(--coral)}
  <p><b>Events</b> arrive as cards with choices: nor'easters and hurricanes, heat waves, Electric Boat hiring, casino layoffs, offshore wind at State Pier, state grants, and developer proposals like apartments at Fort Trumbull or a hotel asking for a tax break.</p>
  <p><b>You lose</b> if approval falls below 45% at an election, or if cash drops below −$15M and a state oversight board takes over the budget. Each term sets four goals: add 1,000 residents, grow the grand list 5%, run a surplus, and keep approval at 50% or higher.</p>
 
+ <h3>Flood risk and land use</h3>
+ <p>Not every block is fair game. Tap the <b>≈</b> button once to see flood risk and twice to see land status.</p>
+ <ul>
+  <li><b>Developable land</b> can be zoned for homes, apartments, business or industry.</li>
+  <li><b>Protected parkland</b>, such as Ocean Beach Park, Bates Woods, Williams Park and Fort Trumbull State Park, can't be rezoned or cleared.</li>
+  <li><b>Restricted land</b> is off limits: the tidal wetland at Alewife Cove, the Coast Guard Academy, the college and hospital campuses, I-95 and the rail line.</li>
+ </ul>
+ <p style="margin-top:10px">Waterfront blocks are worth about 30% more and fill in faster, which is why developers want them. But blocks near the Thames and the Sound flood. In a hurricane, an unprotected flood-zone block has about a 55% chance of damage. New zoning there costs an extra $50k per block for flood-resilient design, seawalls cost $1.5M each plus $60k a year to maintain, and a damaged block houses no one and pays a quarter of its taxes until it's repaired. Wetlands and shoreline parks soften the blow for the blocks behind them. Tap any block with Inspect to see its land status, flood risk, and what's good or risky about building there.</p>
+
  <h3>Your tools</h3>
  <table class="mt"><tr><th>Tool</th><th>Cost</th><th>What it does</th></tr>
- <tr><td>Homes</td><td>$25k</td><td>Zones single-family housing</td></tr>
+ <tr><td>Homes</td><td>$25k</td><td>Zones single-family housing (zoning in the flood zone costs $50k more)</td></tr>
  <tr><td>Apartments</td><td>$40k</td><td>Zones dense housing, with more residents and tax base per block</td></tr>
  <tr><td>Business</td><td>$30k</td><td>Zones shops and offices, a strong tax base and jobs</td></tr>
  <tr><td>Industry</td><td>$30k</td><td>Zones jobs and port uses</td></tr>
  <tr><td>Park</td><td>$400k</td><td>Raises nearby land value</td></tr>
  <tr><td>Road</td><td>$200k</td><td>Gives new blocks the street access they need to develop</td></tr>
- <tr><td>Seawall</td><td>$1.5M</td><td>Protects flood-zone blocks within 3 tiles</td></tr>
+ <tr><td>Seawall</td><td>$1.5M + $60k/yr</td><td>Protects flood-zone blocks within 3 tiles</td></tr>
+ <tr><td>Floodproof</td><td>$300k</td><td>Cuts a flood-zone block's storm damage risk by about two-thirds</td></tr>
  <tr><td>Repair</td><td>$250k</td><td>Fixes a storm-damaged block</td></tr>
  <tr><td>Bulldoze</td><td>$50k+</td><td>Clears a block</td></tr></table>
 
@@ -219,6 +231,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--coral)}
 
  <h3>Check how you're doing</h3>
  <p>Open City Hall any time for a <b>Progress report</b>: what went well and what went badly, your numbers then and now, and every decision you made with what happened to the city in the 6 months after it. Tap <b>End game</b> for a final report. Both can be copied to share or compare in a group.</p>
+ <p>To keep a game for later, open City Hall and use <b>Save to file</b> or <b>Copy save code</b>, then load it on any device.</p>
 
  <h3>The tradeoffs it makes visible</h3>
  <ul>
@@ -268,8 +281,8 @@ input[type=range]{width:100%;height:36px;accent-color:var(--coral)}
 {
 const W=60,H=46,MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const BUILD=['resL','resH','com','ind'];
-const NAMES={water:'Water',oob:'Neighboring town',empty:'Vacant land',road:'Street',hwy:'I-95',rail:'Amtrak line',bridge:'Gold Star Bridge',resL:'Homes',resH:'Apartments',com:'Shops & offices',ind:'Industry',park:'Park',inst:'Institution',beach:'Beach'};
-const COL={water:'#4f86a6',oob:'#c9c3b3',empty:'#cfe0b0',road:'#a7a49c',hwy:'#6d6a64',rail:'#8a6f55',bridge:'#6d6a64',park:'#6fb36a',inst:'#c7b2d6',beach:'#efdfae',
+const NAMES={wet:'Tidal wetland',water:'Water',oob:'Neighboring town',empty:'Vacant land',road:'Street',hwy:'I-95',rail:'Amtrak line',bridge:'Gold Star Bridge',resL:'Homes',resH:'Apartments',com:'Shops & offices',ind:'Industry',park:'Park',inst:'Institution',beach:'Beach'};
+const COL={wet:'#9cc4a8',water:'#4f86a6',oob:'#c9c3b3',empty:'#cfe0b0',road:'#a7a49c',hwy:'#6d6a64',rail:'#8a6f55',bridge:'#6d6a64',park:'#6fb36a',inst:'#c7b2d6',beach:'#efdfae',
  resL:['#f4ecc4','#efdc8a','#e5c65c','#d7ac35'],resH:['#f7d7bf','#f0b088','#e48a5a','#cf6a3a'],com:['#cfe2f3','#9cc3e6','#6aa0d6','#3f7fc0'],ind:['#ddd3e6','#b9a6c9','#9580a9','#735f88']};
 const TOOLS=[
  {id:'inspect',label:'Inspect',sub:'free',c:'#fff'},
@@ -280,11 +293,12 @@ const TOOLS=[
  {id:'park',label:'Park',sub:'$400k',c:COL.park},
  {id:'road',label:'Road',sub:'$200k',c:COL.road},
  {id:'wall',label:'Seawall',sub:'$1.5M',c:'#3a4a52'},
+ {id:'proof',label:'Floodproof',sub:'$300k',c:'#5aa9c9'},
  {id:'repair',label:'Repair',sub:'$250k',c:'#e4572e'},
  {id:'doze',label:'Bulldoze',sub:'$50k+',c:'#8b7f70'}];
 const $=id=>document.getElementById(id);
 const cv=$('map'),ctx=cv.getContext('2d');
-let S,G,tool='inspect',brush=1,showFlood=false,sel=-1,autoT=null,dirty=true;
+let S,G,tool='inspect',brush=1,overlay=0,sel=-1,autoT=null,dirty=true;
 const cam={x:30,y:12,s:22};
 let rnd=Math.random,SIM=null,sheetMode='hall';const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const seeded=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -339,28 +353,35 @@ function genMap(){
  for(let x=0;x<W;x++)put(x,16,'hwy');
  // business along Broad St
  g.forEach((c,i)=>{if(c.t==='resL'&&c.lvl&&rnd()<.5){const x=i%W,y=(i/W)|0;for(const[dx,dy]of[[0,1],[0,-1]])if(inb(x+dx,y+dy)&&T(x+dx,y+dy).name==='Broad St'&&x>18){c.t='com';c.lvl=1+(rnd()<.5)}}});
+ // Alewife Cove: a tidal creek and marsh on the Waterford line
+ for(let y=36;y<=43;y++){const w0=westEdge(y);for(let x=w0;x<=w0+2;x++){if(!inb(x,y))continue;const c=T(x,y);if(['water','oob','road','rail','hwy'].includes(c.t))continue;
+  if(x===w0&&y>=40){c.t='water';c.lvl=0;c.name=''}else{c.t='wet';c.lvl=0;c.name='Alewife Cove'}}}
  // flood zones: near the river and the Sound
  g.forEach((c,i)=>{if(!land(c))return;const x=i%W,y=(i/W)|0,r=y<20?1:2;
   for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(inb(x+dx,y+dy)&&T(x+dx,y+dy).t==='water'){c.flood=1}});
  g.forEach((c,i)=>{const y=(i/W)|0;if(c.t==='resL'&&y>=40&&c.flood){c.t='beach';c.lvl=0}});
+ g.forEach((c,i)=>{const x=i%W,y=(i/W)|0;if(c.t==='park')c.prot=1;
+  c.view=0;if(land(c))for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(inb(x+dx,y+dy)&&T(x+dx,y+dy).t==='water')c.view=1});
  return g;
 }
-LABELS.push(['Thames River',53,9],['Long Island Sound',44,44.6],['Groton',58,4],['Waterford',2,26],['Downtown',46,21.5],['Fort Trumbull',51.5,25.5],['State Pier',51.5,18.6],
+LABELS.push(['Alewife Cove',20.5,38.6,1],['Thames River',53,9],['Long Island Sound',44,44.6],['Groton',58,4],['Waterford',2,26],['Downtown',46,21.5],['Fort Trumbull',51.5,25.5],['State Pier',51.5,18.6],
  ['Conn College',37.5,2.5],['Coast Guard Academy',46.5,4.5],['L+M Hospital',40,34.4],['Ocean Beach',29,41.6],['I-95',20,15.4],['Gold Star Br.',53,15.4],['Colman St',22.4,33,1],['Ocean Ave',30.4,36,1],['Bank St',45.4,32,1],['Bates Woods',14.5,7.5],['Mall',27,12.6]);
 
 /* ---------- city stats ---------- */
 const nearRoad=i=>{const x=i%W,y=(i/W)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])if(inb(x+dx,y+dy)&&G[idx(x+dx,y+dy)].t==='road')return true;return false};
 const near=(i,t,r)=>{const x=i%W,y=(i/W)|0;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if((dx||dy)&&inb(x+dx,y+dy)&&G[idx(x+dx,y+dy)].t===t)return true;return false};
+const shield=i=>(G[i].fp?.35:1)*(near(i,'wet',2)?.75:1)*(near(i,'park',1)?.85:1);
+const hurricaneRisk=i=>G[i].flood&&!protectedBy(i)?.55*shield(i):.012;
 const protectedBy=i=>{const x=i%W,y=(i/W)|0;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)if(inb(x+dx,y+dy)&&G[idx(x+dx,y+dy)].wall)return true;return false};
 const touchesWater=i=>{const x=i%W,y=(i/W)|0;return[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>inb(x+dx,y+dy)&&G[idx(x+dx,y+dy)].t==='water')};
 function raw(){
- const r={units:0,comJ:0,indJ:0,jobs:0,val:0,parks:0,roads:0,dmg:0,walls:0,indWater:0};
- G.forEach((c,i)=>{const k=c.dmg?.25:1;
+ const r={units:0,comJ:0,indJ:0,jobs:0,val:0,parks:0,roads:0,dmg:0,walls:0,indWater:0,fp:0};
+ G.forEach((c,i)=>{const k=c.dmg?.25:1,v=c.view?1.3:1;if(c.fp)r.fp++;
   if(c.dmg)r.dmg++;if(c.wall)r.walls++;
   switch(c.t){
-   case'resL':r.units+=c.lvl*4*k;r.val+=(.6+c.lvl*1.3)*k;break;
-   case'resH':r.units+=c.lvl*16*k;r.val+=(.8+c.lvl*5.5)*k;break;
-   case'com':r.comJ+=c.lvl*24*k;r.val+=(.8+c.lvl*3.2)*k;break;
+   case'resL':r.units+=c.lvl*4*k;r.val+=(.6+c.lvl*1.3)*k*v;break;
+   case'resH':r.units+=c.lvl*16*k;r.val+=(.8+c.lvl*5.5)*k*v;break;
+   case'com':r.comJ+=c.lvl*24*k;r.val+=(.8+c.lvl*3.2)*k*v;break;
    case'ind':r.indJ+=c.lvl*30*k;r.val+=(.8+c.lvl*2.6)*k;if(c.flood)r.indWater++;break;
    case'inst':r.jobs+=12*k;r.val+=.15;break;
    case'empty':r.val+=.4;break;case'park':r.parks++;break;case'road':r.roads++;break;}
@@ -371,13 +392,13 @@ function stats(){
  const r=raw(),K=S.k;
  const pop=r.units*K.pop*S.occ,jobs=r.jobs*K.jobs,gl=r.val*K.gl,workers=pop*.48;
  const tax=gl*S.mill/1000,aid=38e6+(S.aidBonus||0);
- const exp=S.base?(S.base.pop*K.svc+(pop-S.base.pop)*K.svc*.6)*(S.svcAdj||1)+r.roads*9e3+4e6+r.dmg*40e3:pop*K.svc+r.roads*9e3+4e6;
+ const svc=S.base?(S.base.pop*K.svc+(pop-S.base.pop)*K.svc*.6)*(S.svcAdj||1):pop*K.svc,roadC=r.roads*9e3,floodC=r.walls*6e4+r.fp*1e4,dmgC=S.base?r.dmg*40e3:0,exp=svc+roadC+4e6+floodC+dmgC;
  const boost=k=>S.boosts.reduce((a,b)=>a+(b.k===k?b.v:0),0);
  const dm=(K.mill0-S.mill)*.045;
  const resD=clamp((jobs/workers-1.08)*4+.25+dm+(S.app-50)/160+boost('res'),-1,1);
  const comD=clamp(((pop/(r.comJ*K.jobs))/K.comR-1)*4+.12+dm+boost('com'),-1,1);
  const indD=clamp(.08+dm+boost('ind'),-1,1);
- return{...r,pop,jobs,gl,workers,tax,aid,rev:tax+aid,exp,net:tax+aid-exp,resD,comD,indD};
+ return{...r,pop,jobs,gl,workers,tax,aid,rev:tax+aid,exp,net:tax+aid-exp,resD,comD,indD,svc,roadC,floodC,dmgC};
 }
 function calibrate(){
  const r=raw();S.k={mill0:38};S.occ=.93;
@@ -429,7 +450,7 @@ function advance(){
   if(c.dmg){if(rnd()<S.repair)c.dmg=0;return}
   if(!BUILD.includes(c.t)||!nearRoad(i))return;
   const d=c.t==='com'?s.comD:c.t==='ind'?s.indD:s.resD;
-  let lv=1+(near(i,'park',2)?.3:0)-(c.flood?.35:0)+(c.t==='resH'&&near(i,'com',2)?.25:0);
+  let lv=1+(near(i,'park',2)?.3:0)-(c.flood?.35:0)+(c.t==='resH'&&near(i,'com',2)?.25:0)+(c.view?.2:0);
   if(d>0&&c.lvl<3&&rnd()<.022*d*lv)c.lvl++;
   else if(d<-.25&&c.lvl>0&&rnd()<.012*-d)c.lvl--;
  });
@@ -464,11 +485,11 @@ function rollEvent(m){
  }
 }
 function storm(name,s){
- let hit=0,rd=0;
+ let hit=0,rd=0,mine=0;
  G.forEach((c,i)=>{
   const bld=(BUILD.includes(c.t)&&c.lvl>0)||c.t==='inst';
   if(c.flood&&!protectedBy(i)){
-   if(bld&&rnd()<s*.55){c.dmg=1;hit++;if(c.t!=='inst'&&rnd()<.3)c.lvl--}
+   if(bld&&rnd()<s*.55*shield(i)){c.dmg=1;hit++;if(c.you)mine++;if(c.t!=='inst'&&rnd()<.3)c.lvl--}
    else if(c.t==='road'&&rnd()<s*.35){c.dmg=1;rd++}
   }else if(bld&&rnd()<s*.012){c.dmg=1;hit++}
  });
@@ -476,13 +497,14 @@ function storm(name,s){
  if(!hit&&!rd){toast(`${name} passed with no real damage. Your seawalls held.`,'good');return}
  const full=Math.round((hit*180e3+rd*60e3)*(.8+s*.4));
  if(!SIM)stopAuto();
- const card={kind:'Disaster',title:`${name} hits New London`,body:`${hit} blocks are damaged and ${rd} street segments flooded. Damaged blocks pay little tax and house no one until repaired. How does the city respond?`,
+ const card={kind:'Disaster',title:`${name} hits New London`,body:`${hit} blocks are damaged and ${rd} street segments flooded. ${mine?` ${mine} of them are blocks you zoned in the flood zone.`:''} Damaged blocks pay little tax and house no one until repaired. How does the city respond?`,
   choices:[
    {t:`Full emergency response · ${money(full)}`,s:'Crews repair everything now. Residents notice.',f:()=>{S.cash-=full;G.forEach(c=>c.dmg=0);mood({home:5,rent:5,biz:4,env:1})}},
    {t:`Apply for FEMA and state aid · ${money(full*.25)} now`,s:'Repairs move faster. Reimbursement may come in about 6 months.',f:()=>{S.cash-=full*.25;S.repair=.14;S.fema={m:6,amt:rnd()<.65?full*.55:0};mood({home:-1,rent:-1,biz:-1})}},
    {t:'Minimal response · free',s:'Owners fix things on their own, slowly. People will remember.',f:()=>{S.repair=.03;mood({home:-7,rent:-9,biz:-6,env:-2})}}]};
  if(SIM){SIM.damaged+=hit;card.choices[SIM.respond].f();return}
  showModal(card);
+ if(hit&&!S.once.floodLesson){S.once.floodLesson=1;showModal({kind:'Tip',title:'What a flood costs the city',body:"Flood-zone blocks sit within a couple of blocks of the Thames or the Sound. In a hurricane, an unprotected one has about a 55% chance of damage (about 39% in a tropical storm, 25% in a nor'easter). A damaged block houses no one and pays only a quarter of its taxes until it's repaired, on top of the emergency costs. You can lower the risk with seawalls (costly to build and maintain), floodproofing, keeping the shoreline as parks or wetlands, or not zoning there at all.",choices:[{t:'Show me the flood zones',f:()=>setOverlay(1)},{t:'Got it',f:()=>{}}]})}
  if(s>=.7&&!S.once.walltip){S.once.walltip=1;setTimeout(()=>toast('Tip: Seawalls protect flood-zone blocks within 3 tiles. Tap ≈ to see flood zones.'),400)}
 }
 function heat(){stopAuto();showModal({kind:'Weather',title:'Heat wave',body:'A week of temperatures in the 90s. Older residents and renters without air conditioning are at risk.',
@@ -531,29 +553,34 @@ function apply(i){
  const tiles=[];const r=brush===3&&!['wall','repair','road'].includes(tool)?1:0;
  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(inb(x+dx,y+dy))tiles.push(idx(x+dx,y+dy));
  let spent=0,done=0,why='';const m0={...S.mood};
- const pre=tiles.map(j=>{const c=G[j];return{old:c.t,occ:c.lvl>0,res:['resL','resH'].includes(c.t),flood:c.flood,prot:protectedBy(j),nearCom:near(j,'com',2)}});
+ const pre=tiles.map(j=>{const c=G[j];return{view:c.view,old:c.t,occ:c.lvl>0,res:['resL','resH'].includes(c.t),flood:c.flood,prot:protectedBy(j),nearCom:near(j,'com',2)}});
  for(const j of tiles){const res=act(j);if(res.ok){spent+=res.cost;done++}else why=why||res.why}
  sel=i;
  if(done){const nm=G[i].name;logD({type:'act',tool,n:done,cost:spent,place:nm&&!/St$|Ave$|Route|I-95/.test(nm)?nm:''})}
- if(done)showFlair(i,rateMove(tool,m0,pre,done,i),spent);else if(why)toast(why,'bad');
+ if(done)showFlair(i,rateMove(tool,m0,pre,done,i),spent);
+ if(done&&BUILD.includes(tool)&&pre.some(p=>p.flood&&!p.prot)&&!S.once.floodZoneTip){S.once.floodZoneTip=1;setTimeout(()=>showModal({kind:'Tip',title:'Why not build on the waterfront?',body:"Waterfront blocks are worth about 30% more and fill in faster, which is why developers want them. But this block floods. In a hurricane it has about a 55% chance of damage, and every new block here costs an extra $50k for flood-resilient design. That's why planners often steer new homes inland and keep the shoreline for parks, wetlands or protected, water-dependent uses. If you build here anyway, seawalls or floodproofing cut the risk, for a price.",choices:[{t:'Got it',f:()=>{}},{t:'Show me the flood zones',f:()=>setOverlay(1)}]}),900)}else if(why)toast(why,'bad');
  save();refresh();
 }
 function act(i){
  const c=G[i],old=c.t,occ=c.lvl;
  const fixed=['water','oob','hwy','bridge','rail'];
  if(fixed.includes(c.t)&&!(tool==='wall'&&c.t==='rail'))return{why:"You can't build there."};
+ if(c.t==='wet')return{why:'Tidal wetlands are protected by state law. They can\u2019t be filled or built on, and they soak up storm surge.'};
+ if(tool==='proof'){if(!c.flood)return{why:'Only blocks in the flood zone need floodproofing.'};if(!(BUILD.includes(c.t)&&c.lvl>0))return{why:'Floodproofing is for blocks with buildings on them.'};if(c.fp)return{why:'Already floodproofed.'};return pay(3e5,()=>{c.fp=1;mood({home:.3})})}
  if(tool==='repair'){if(!c.dmg)return{why:'Nothing to repair here.'};return pay(25e4,()=>{c.dmg=0;mood({home:.3})})}
  if(tool==='wall'){if(c.wall)return{why:'Already has a seawall.'};if(!touchesWater(i))return{why:'Seawalls go on blocks that touch the water.'};
   if(S.freeWalls>0){S.freeWalls--;c.wall=1;mood({env:.3,home:.5});return{ok:1,cost:0}}return pay(15e5,()=>{c.wall=1;mood({env:.3,home:.5})})}
+ if(c.t==='park'&&c.prot)return{why:`${c.name||'This park'} is protected public parkland. It can\u2019t be rezoned, built on or cleared.`};
  if(c.t==='inst')return{why:`${c.name} isn't city land to rezone.`};
  const demo=occ*12e4;
  if(tool==='doze'){if(c.t==='empty'||c.t==='beach')return{why:'Already clear.'};
-  return pay(5e4+demo,()=>{if(old==='park')mood({env:-1.5,home:-1});if(['resL','resH'].includes(old)&&occ)mood({rent:-.6*occ,home:-.3});c.t='empty';c.lvl=0;c.dmg=0})}
- if(tool==='road'){if(c.t==='road')return{why:'Already a street.'};return pay(2e5+demo,()=>{c.t='road';c.lvl=0;c.dmg=0;mood({biz:.2})})}
- if(tool==='park'){if(c.t==='park')return{why:'Already a park.'};return pay(4e5+demo,()=>{if(['resL','resH'].includes(old)&&occ)mood({rent:-.5*occ});c.t='park';c.lvl=0;c.dmg=0;mood({env:1,home:.6})})}
+  return pay(5e4+demo,()=>{if(old==='park')mood({env:-1.5,home:-1});if(['resL','resH'].includes(old)&&occ)mood({rent:-.6*occ,home:-.3});c.t='empty';c.lvl=0;c.dmg=0;c.fp=0})}
+ if(tool==='road'){if(c.t==='road')return{why:'Already a street.'};return pay(2e5+demo,()=>{c.t='road';c.lvl=0;c.dmg=0;c.fp=0;mood({biz:.2})})}
+ if(tool==='park'){if(c.t==='park')return{why:'Already a park.'};return pay(4e5+demo,()=>{if(['resL','resH'].includes(old)&&occ)mood({rent:-.5*occ});c.t='park';c.lvl=0;c.dmg=0;c.fp=0;mood({env:1,home:.6})})}
  if(c.t===tool)return{why:'Already zoned that way.'};
  const fee={resL:25e3,resH:4e4,com:3e4,ind:3e4}[tool];
- return pay(fee+(old==='resL'&&tool==='resH'?0:demo),()=>{
+ const fsur=c.flood&&!protectedBy(i)?5e4:0;
+ return pay(fee+fsur+(old==='resL'&&tool==='resH'?0:demo),()=>{if(!SIM)c.you=1;c.fp=0;
   const xs=i%W,ys=(i/W)|0;let nbL=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(inb(xs+dx,ys+dy)&&G[idx(xs+dx,ys+dy)].t==='resL')nbL++;
   if(['resL','resH'].includes(old)&&occ&&!(old==='resL'&&tool==='resH'))mood({rent:-.4*occ});
   if(tool==='resH')mood({home:-.35*Math.min(nbL,4),rent:.8});
@@ -590,7 +617,10 @@ function draw(){
   if(c.t==='rail'){ctx.strokeStyle='#6b543f';ctx.lineWidth=Math.max(1,s*.08);const v=G[idx(x,Math.max(0,y-1))].t==='rail'||G[idx(x,Math.min(H-1,y+1))].t==='rail';
    ctx.beginPath();if(v){ctx.moveTo(px+s/2,py);ctx.lineTo(px+s/2,py+s)}else{ctx.moveTo(px,py+s/2);ctx.lineTo(px+s,py+s/2)}ctx.stroke()}
   if(c.t==='road'&&c.dmg){ctx.fillStyle='rgba(79,134,166,.6)';ctx.fillRect(px,py,sz,sz)}
-  if(showFlood&&c.flood){ctx.fillStyle=protectedBy(idx(x,y))?'rgba(60,160,120,.35)':'rgba(30,90,200,.38)';ctx.fillRect(px,py,sz,sz)}
+  if(overlay===1&&c.flood){ctx.fillStyle=protectedBy(idx(x,y))?'rgba(60,160,120,.35)':'rgba(30,90,200,.38)';ctx.fillRect(px,py,sz,sz)}
+  if(overlay===2&&c.t!=='water'&&c.t!=='oob'){const k=landStatus(c)[2];ctx.fillStyle=k==='d'?'rgba(70,170,80,.32)':k==='p'?'rgba(15,95,40,.6)':k==='r'?'rgba(205,55,55,.5)':k==='c'?'rgba(70,170,80,.15)':'rgba(110,110,110,.3)';ctx.fillRect(px,py,sz,sz)}
+  if(c.t==='wet'&&s>10){ctx.strokeStyle='#4d7f5c';ctx.lineWidth=1.2;ctx.beginPath();for(const a of[.25,.5,.75]){ctx.moveTo(px+a*s,py+s*.8);ctx.lineTo(px+a*s+s*.06,py+s*.35)}ctx.stroke()}
+  if(c.fp&&c.lvl){ctx.fillStyle='#2b7bb9';ctx.fillRect(px+s*.12,py+s*.84,s*.76,Math.max(1.5,s*.08))}
   if(c.wall){ctx.fillStyle='#2b3a42';const t=Math.max(2,s*.18);
    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])if(inb(x+dx,y+dy)&&G[idx(x+dx,y+dy)].t==='water')ctx.fillRect(px+(dx>0?s-t:0),py+(dy>0?s-t:0),dx?t:s,dy?t:s)}
   if(c.dmg&&c.t!=='road'){ctx.strokeStyle='#e4572e';ctx.lineWidth=Math.max(1.5,s*.12);ctx.beginPath();ctx.moveTo(px+s*.2,py+s*.2);ctx.lineTo(px+s*.8,py+s*.8);ctx.moveTo(px+s*.8,py+s*.2);ctx.lineTo(px+s*.2,py+s*.8);ctx.stroke()}
@@ -614,12 +644,28 @@ function refresh(){
  if(c){const k=s.pop/s.units/1,lvlTxt=BUILD.includes(c.t)?(c.lvl?` · size ${c.lvl}/3`:' · zoned, not built yet'):'';
   let d='';if(c.t==='resL'||c.t==='resH')d=`about ${num((c.t==='resL'?4:16)*c.lvl*S.k.pop*S.occ*(c.dmg?.25:1))} residents`;
   if(c.t==='com'||c.t==='ind')d=`about ${num((c.t==='com'?24:30)*c.lvl*S.k.jobs*(c.dmg?.25:1))} jobs`;
-  $('info').innerHTML=`<b>${esc(c.name&&c.t!=='road'?c.name+' · ':'')}${NAMES[c.t]}${lvlTxt}</b><br>${d?d+'<br>':''}${c.flood?(protectedBy(sel)?'Flood zone, protected by a seawall':'Flood zone, unprotected'):'Outside the flood zone'}${c.dmg?'<br><span style="color:#e4572e">Damaged: use Repair</span>':''}`;
+  $('info').innerHTML=`<b>${esc(c.name&&c.t!=='road'?c.name+' · ':'')}${NAMES[c.t]}${lvlTxt}</b><br>${d?d+'<br>':''}${(([a,b,k])=>`<span class="ls ls-${k}">${a}</span>${b?' · '+esc(b):''}`)(landStatus(c))}${c.t==='water'||c.t==='oob'?'':c.t==='wet'?'<br>Soaks up storm surge for nearby blocks':'<br>'+(c.flood?(protectedBy(sel)?'Flood zone, protected by a seawall':`Flood zone: ${Math.round(hurricaneRisk(sel)*100)}% hurricane damage risk${c.fp?' (floodproofed)':''}`):'Outside the flood zone')}${landStatus(c)[2]==='d'?'<br>'+siteCheck(sel):''}${c.dmg?'<br><span style="color:#e4572e">Damaged: use Repair</span>':''}`;
  }else $('info').innerHTML=`<b>${TOOLS.find(t=>t.id===tool).label}</b><br>${hint()}`;
  if(sheetMode==='hall'&&$('sheet').classList.contains('open'))renderSheet();
 }
+function landStatus(c){
+ if(c.t==='wet')return['Restricted','Tidal wetland, protected by state law','r'];
+ if(c.t==='inst')return['Restricted',c.name==='Coast Guard Academy'?'Federal land':c.name==='L+M Hospital'?'Hospital campus':'College campus','r'];
+ if(['hwy','rail','bridge'].includes(c.t))return['Restricted','Highway or rail corridor','r'];
+ if(c.t==='park')return c.prot?['Protected parkland','Can\u2019t be rezoned or cleared','p']:['City park','You made it, so it can change','c'];
+ if(c.t==='water'||c.t==='oob')return['Outside the city','','x'];
+ if(c.t==='road')return['City street','','s'];
+ return['Developable','','d'];
+}
+function siteCheck(i){
+ const c=G[i],good=[],bad=[],res=['resL','resH','empty','beach'].includes(c.t);
+ if(c.view)good.push('waterfront views (+30% value)');if(nearRoad(i))good.push('street access');else bad.push('no street access');
+ if(near(i,'com',2))good.push('near shops');if(near(i,'park',2))good.push('near a park');
+ if(res&&near(i,'ind',1))bad.push('next to industry');
+ return(good.length?`<span class="up">Good: ${good.join(', ')}</span>`:'')+(good.length&&bad.length?'<br>':'')+(bad.length?`<span class="dn">Watch out: ${bad.join(', ')}</span>`:'');
+}
 const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-function hint(){return{inspect:'Tap a block to see what is there.',resL:'Single-family homes. Low impact, modest tax.',resH:'Apartments add lots of housing and tax base. Neighbors may object.',com:'Shops and offices. Strong tax base and jobs.',ind:'Jobs and port activity. Keep it out of flood zones.',park:'Raises nearby land value. Environmentalists and homeowners like parks.',road:'New blocks need street access to develop.',wall:`Protects flood-zone blocks within 3 tiles.${S.freeWalls?` ${S.freeWalls} free from your grant.`:''}`,repair:'Fix a storm-damaged block.',doze:'Clear a block. Removing homes upsets people.'}[tool]}
+function hint(){return{inspect:'Tap a block to see what is there.',resL:'Single-family homes. Low impact, modest tax.',resH:'Apartments add lots of housing and tax base. Neighbors may object.',com:'Shops and offices. Strong tax base and jobs.',ind:'Jobs and port activity. Keep it out of flood zones.',park:'Raises nearby land value. Environmentalists and homeowners like parks.',road:'New blocks need street access to develop.',wall:`Protects flood-zone blocks within 3 tiles. Costs $60k a year to maintain.${S.freeWalls?` ${S.freeWalls} free from your grant.`:''}`,proof:'Raise or seal buildings in the flood zone so storms do less damage.',repair:'Fix a storm-damaged block.',doze:'Clear a block. Removing homes upsets people.'}[tool]}
 function renderTools(){$('tools').innerHTML=TOOLS.map(t=>`<button class="tool${t.id===tool?' on':''}" data-t="${t.id}"><i style="background:${t.c};${t.id==='inspect'?'border:1px solid #999':''}"></i>${t.label}<small>${t.sub}</small></button>`).join('')}
 function renderSheet(){sheetMode='hall';
  const s=stats(),bar=(v,c)=>`<div class="meter"><div style="width:${clamp(v,0,100)}%;background:${c}"></div></div>`;
@@ -633,7 +679,10 @@ function renderSheet(){sheetMode='hall';
  <h3>Yearly budget</h3>
  <div class="row"><span>Property tax (grand list ${money(s.gl)})</span><span>${money(s.tax)}</span></div>
  <div class="row"><span>State aid</span><span>${money(s.aid)}</span></div>
- <div class="row"><span>Schools, police, fire, services</span><span>−${money(s.exp).slice(1)}</span></div>
+ <div class="row"><span>Schools, police, fire, services</span><span>−${money(s.svc)}</span></div>
+ <div class="row"><span>Roads and debt payments</span><span>−${money(s.roadC+4e6)}</span></div>
+ ${s.floodC?`<div class="row"><span>Flood protection upkeep (${s.walls} seawall${s.walls===1?'':'s'}${s.fp?`, ${s.fp} floodproofed`:''})</span><span>−${money(s.floodC)}</span></div>`:''}
+ ${s.dmgC?`<div class="row"><span>Storm damage (${s.dmg} block${s.dmg===1?'':'s'} out of service)</span><span>−${money(s.dmgC)}</span></div>`:''}
  <div class="row"><b>Balance</b><b style="color:${s.net<0?'#e4572e':'#2f8f5b'}">${(s.net>=0?'+':'')+money(s.net)}</b></div>
  <h3>Demand</h3>${dBar('Housing',s.resD)}${dBar('Business',s.comD)}${dBar('Industry',s.indD)}
  <h3>Approval: ${Math.round(S.app)}%</h3>
@@ -643,9 +692,22 @@ function renderSheet(){sheetMode='hall';
  <div class="row"><span>Jobs</span><span>${num(s.jobs)}</span></div>
  <div class="row"><span>Seawall segments</span><span>${s.walls}</span></div>
  <div class="row"><span>Damaged blocks</span><span>${s.dmg}</span></div>
+ <h3>Save and load</h3>
+ <p class="note" style="margin-top:0">Keep a copy of this game and pick it up later, on this device or another one.</p>
+ <div class="done" style="margin-top:6px"><button class="btn" id="svFile">Save to file</button><button class="btn" id="ldFile">Load a file</button></div>
+ <div class="done" style="margin-top:6px"><button class="btn" id="svCode">Copy save code</button><button class="btn" id="ldCode">Paste a save code</button></div>
+ <input type="file" id="ldInput" accept=".json,application/json" hidden>
+ <textarea id="codeBox" class="codebox" hidden aria-label="Save code"></textarea>
+ <button class="btn go" id="codeGo" hidden style="margin-top:6px;width:100%">Load this code</button>
  <p class="note">The map is a simplified version of New London. Street layout, landmarks and the dollar figures are approximate and tuned for play, not official data.</p>
  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="close">Close</button><button class="btn" id="reset">New city</button></div>`;
- $('rev').onclick=()=>openSummary(false);$('endg').onclick=()=>openSummary(true);
+ $('rev').onclick=()=>openSummary(false);
+ $('svFile').onclick=saveFile;$('ldFile').onclick=()=>$('ldInput').click();
+ $('ldInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>loadSave(String(rd.result));rd.readAsText(f)};
+ $('svCode').onclick=async()=>{const code=await toCode(),box=$('codeBox');box.hidden=false;box.value=code;box.select();$('codeGo').hidden=true;
+  try{await navigator.clipboard.writeText(code);toast('Save code copied. Paste it somewhere safe, like an email or a note.','good')}catch(e){toast('Copy the code from the box below.')}};
+ $('ldCode').onclick=()=>{const box=$('codeBox');box.hidden=false;box.value='';box.placeholder='Paste your save code here';box.focus();$('codeGo').hidden=false};
+ $('codeGo').onclick=async()=>{try{loadSave(await fromCode($('codeBox').value))}catch(e){toast("That code didn't work. Check that you copied all of it.",'bad')}};$('endg').onclick=()=>openSummary(true);
  $('mill').oninput=e=>{S.mill=+e.target.value;$('mv').textContent=S.mill.toFixed(1);const t=stats();$('sNet').textContent=(t.net>=0?'+':'')+money(t.net);$('sNet').className=t.net<0?'neg':''};
  $('mill').onchange=()=>{migrate();if(S.mill!==S.millLogged){const cur=S.mill;S.mill=S.millLogged;const sn=snapLite();S.mill=cur;logD({type:'tax',from:S.millLogged,to:S.mill,snap:sn});S.millLogged=S.mill}save();refresh()};
  $('close').onclick=()=>$('sheet').classList.remove('open');
@@ -655,7 +717,7 @@ let queue=[];
 function showModal(m){if(SIM)return;if($('modal').classList.contains('open')){queue.push(m);return}
  $('mcard').innerHTML=`<div class="kind">${esc(m.kind)}</div><h2>${esc(m.title)}</h2><p>${esc(m.body)}</p>${m.choices.map((c,i)=>`<button class="choice" data-i="${i}">${esc(c.t)}${c.s?`<small>${esc(c.s)}</small>`:''}</button>`).join('')}`;
  $('modal').classList.add('open');
- $('mcard').querySelectorAll('.choice').forEach(b=>b.onclick=()=>{$('modal').classList.remove('open');const ch=m.choices[+b.dataset.i];if(!/^(Welcome|Election day|Game over|New city)/.test(m.kind))logD({type:'choice',kind:m.kind,title:m.title,choice:ch.t.replace(/ · .*$/,'')});ch.f();save();refresh();if(queue.length)showModal(queue.shift())});
+ $('mcard').querySelectorAll('.choice').forEach(b=>b.onclick=()=>{$('modal').classList.remove('open');const ch=m.choices[+b.dataset.i];if(!/^(Welcome|Election day|Game over|New city|Tip|Load game)/.test(m.kind))logD({type:'choice',kind:m.kind,title:m.title,choice:ch.t.replace(/ · .*$/,'')});ch.f();save();refresh();if(queue.length)showModal(queue.shift())});
 }
 function toast(t,k=''){if(SIM)return;const d=document.createElement('div');d.className='t '+k;d.textContent=t;$('toast').appendChild(d);setTimeout(()=>d.remove(),4300)}
 function stopAuto(){clearInterval(autoT);autoT=null;$('auto').textContent='Auto ▶';$('auto').classList.remove('on')}
@@ -663,7 +725,7 @@ function stopAuto(){clearInterval(autoT);autoT=null;$('auto').textContent='Auto 
 /* ---------- scenarios: run a plan for 5 years in the background ---------- */
 const tilesWhere=f=>{const a=[];G.forEach((c,i)=>{if(f(c,i%W,(i/W)|0,i))a.push(i)});return a};
 function doTool(t,list){const o=tool;tool=t;let n=0;for(const i of list){const r=act(i);if(r.ok){SIM.spent+=r.cost;n++}}tool=o;return n}
-function wallLine(f){const o=tool;tool='wall';for(const i of tilesWhere((c,x,y,i)=>f(c,x,y)&&!['water','oob','hwy','bridge','inst'].includes(c.t)&&touchesWater(i)))if(!protectedBy(i)){const r=act(i);if(r.ok)SIM.spent+=r.cost}tool=o}
+function wallLine(f){const o=tool;tool='wall';for(const i of tilesWhere((c,x,y,i)=>f(c,x,y)&&!['water','oob','hwy','bridge','inst','wet'].includes(c.t)&&touchesWater(i)))if(!protectedBy(i)){const r=act(i);if(r.ok)SIM.spent+=r.cost}tool=o}
 const onStreet=(i,n)=>{const x=i%W,y=(i/W)|0;return[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>inb(x+dx,y+dy)&&G[idx(x+dx,y+dy)].name===n)};
 const FTv=c=>c.name==='Fort Trumbull'&&c.t==='empty';
 const build=(t,lvl,list)=>{doTool(t,list);list.forEach(i=>{if(G[i].t===t)G[i].lvl=lvl})};
@@ -689,6 +751,7 @@ const SCEN=[
   groups:[{name:'Preparation',opts:[
     {l:'No new protection',f:()=>{}},
     {l:'Seawalls downtown and at Fort Trumbull',s:'$1.5M per segment along the Thames waterfront',f:()=>wallLine((c,x,y)=>x>=44&&y>=17&&y<=31)},
+    {l:'Floodproof the most exposed blocks',s:'Floodproofs up to 15 built blocks in the flood zone ($300k each)',f:()=>doTool('proof',tilesWhere((c,x,y,i)=>BUILD.includes(c.t)&&c.lvl>0&&c.flood&&!protectedBy(i)).slice(0,15))},
     {l:'Buy out the most flood-prone homes',s:'Turns 12 waterfront home blocks into parkland',f:()=>doTool('park',tilesWhere((c,x,y,i)=>['resL','resH'].includes(c.t)&&c.lvl>0&&c.flood&&near(i,'water',1)).slice(0,12))}]},
    {name:'Storm response',opts:[{l:'Apply for FEMA and state aid',r:1},{l:'Full emergency response',s:'Repair everything right away',r:0},{l:'Minimal response',s:'Owners repair on their own',r:2}]}]},
  {id:'budget',title:'Budget crunch: state aid is cut',brief:'The state cuts municipal aid by $7M a year. The city has to close the gap without losing the public.',
@@ -797,18 +860,18 @@ function renderScen(){
 /* ---------- decision log & progress report ---------- */
 const mdate=m=>`${MON[m%12]} ${2027+Math.floor(m/12)}`;
 function snapLite(){const s=stats();return{m:S.month,pop:s.pop,homes:s.units*S.k.pop/2.3,jobs:s.jobs,gl:s.gl,net:s.net,cash:S.cash,app:S.app,grp:{...S.grp}}}
-function migrate(){S.dec=S.dec||[];S.hist=S.hist||[];if(!S.start)S.start=S.hist[0]||snapLite();if(S.millLogged==null)S.millLogged=S.mill}
+function migrate(){if(G&&G[0]&&G[0].view===undefined)G.forEach((c,i)=>{c.view=c.t!=='water'&&c.t!=='oob'&&near(i,'water',1)?1:0;if(c.t==='park'&&c.name)c.prot=1});S.dec=S.dec||[];S.hist=S.hist||[];if(!S.start)S.start=S.hist[0]||snapLite();if(S.millLogged==null)S.millLogged=S.mill}
 function logD(e){
  if(SIM)return;migrate();e.m=S.month;const L=S.dec,last=L[L.length-1];
  if(e.type==='act'&&last&&last.type==='act'&&last.tool===e.tool&&last.m===e.m&&last.place===e.place){last.n+=e.n;last.cost+=e.cost;return}
  if(e.type==='tax'&&last&&last.type==='tax'&&last.m===e.m){last.to=e.to;if(last.from===last.to)L.pop();return}
  e.snap=e.snap||snapLite();L.push(e);
 }
-const ACT={resL:['Zoned','for homes'],resH:['Zoned','for apartments'],com:['Zoned','for business'],ind:['Zoned','for industry'],park:['Built','as parks'],road:['Built','road segments'],wall:['Built','seawall segments'],repair:['Repaired','damaged blocks'],doze:['Cleared','blocks']};
-const CAT={resL:'Zoning',resH:'Zoning',com:'Zoning',ind:'Zoning',park:'Building',road:'Building',wall:'Resilience',repair:'Resilience',doze:'Building'};
+const ACT={resL:['Zoned','for homes'],resH:['Zoned','for apartments'],com:['Zoned','for business'],ind:['Zoned','for industry'],park:['Built','as parks'],road:['Built','road segments'],wall:['Built','seawall segments'],proof:['Floodproofed','blocks'],repair:['Repaired','damaged blocks'],doze:['Cleared','blocks']};
+const CAT={resL:'Zoning',resH:'Zoning',com:'Zoning',ind:'Zoning',park:'Building',road:'Building',wall:'Resilience',proof:'Resilience',repair:'Resilience',doze:'Building'};
 function decText(e){
  if(e.type==='act'){const[a,b]=ACT[e.tool],nb=e.n===1?'1 block':`${e.n} blocks`;
-  const what=['road','wall'].includes(e.tool)?`${a} ${e.n} ${b.replace(/s$/,e.n===1?'':'s')}`:e.tool==='park'?`${a} ${e.n===1?'a park':e.n+' parks'}`:e.tool==='repair'||e.tool==='doze'?`${a} ${nb}`:`${a} ${nb} ${b}`;
+  const what=['road','wall'].includes(e.tool)?`${a} ${e.n} ${b.replace(/s$/,e.n===1?'':'s')}`:e.tool==='park'?`${a} ${e.n===1?'a park':e.n+' parks'}`:e.tool==='repair'||e.tool==='doze'||e.tool==='proof'?`${a} ${nb}`:`${a} ${nb} ${b}`;
   return{cat:CAT[e.tool],t:what+(e.place?` near ${e.place}`:''),cost:e.cost}}
  if(e.type==='tax')return{cat:'Budget',t:`${e.to>e.from?'Raised':'Cut'} the tax rate from ${e.from.toFixed(1)} to ${e.to.toFixed(1)} mills`};
  if(e.type==='election')return{cat:'Election',t:e.won?`Re-elected with ${e.pct}% approval`:`Voted out with ${e.pct}% approval`};
@@ -861,7 +924,8 @@ function rateMove(t,m0,pre,done,cx){
  for(const k in GS){const d=S.mood[k]-m0[k];if(Math.abs(d)>=.3){mt.push({t:`${GS[k]} ${d>0?'like it':'object'}`,g:d>0,a:Math.abs(d)});sc+=d*GW[k]}}
  const fl=pre.filter(p=>p.flood&&!p.prot).length;
  if(['resL','resH','com','ind'].includes(t)){
-  if(fl){tags.push({t:fl>1?`${fl} blocks in the flood zone`:'In the flood zone',g:false});sc-=.25+(t==='ind'?.2:0)}
+  if(fl){tags.push({t:(fl>1?`${fl} blocks in the flood zone`:'In the flood zone')+` (+${money(fl*5e4)} design)`,g:false});sc-=.25+(t==='ind'?.2:0)}
+  if(t!=='ind'&&pre.some(p=>p.view)){tags.push({t:'Waterfront views raise value',g:true});sc+=.15}
   if(t==='resH'&&pre.some(p=>p.nearCom)){tags.push({t:'Walkable to shops',g:true});sc+=.25}
   if(t==='com'||t==='ind'){tags.push({t:'More jobs and tax base',g:true});sc+=.2}
   if(t==='resH'||t==='resL'){const s=stats();if(s.resD>.15){tags.push({t:'Housing is in demand',g:true});sc+=.2}else if(s.resD<-.1){tags.push({t:'Low housing demand',g:false});sc-=.1}}
@@ -869,12 +933,14 @@ function rateMove(t,m0,pre,done,cx){
  }
  if(t==='park'){tags.push({t:'Raises nearby values',g:true});sc+=.2}
  if(t==='wall'){let n=0;const x=cx%W,y=(cx/W)|0;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)if(inb(x+dx,y+dy)){const c=G[idx(x+dx,y+dy)];if(c.flood&&(c.lvl>0||c.t==='inst'))n++}
-  tags.push({t:n?`Protects ${n} block${n>1?'s':''}`:'Little to protect here',g:n>0});sc+=n?.2+n*.04:-.2}
+  tags.push({t:n?`Protects ${n} block${n>1?'s':''}`:'Little to protect here',g:n>0});tags.push({t:'Adds $60k a year in upkeep',g:false});sc+=n?.15+n*.04:-.25}
+ if(t==='proof'){tags.push({t:'Cuts storm damage risk by two-thirds',g:true});sc+=.35}
  if(t==='repair'){tags.push({t:'Back in business',g:true});sc+=.3}
  if(t==='doze'&&pre.some(p=>p.old==='park')){tags.push({t:'Lost a park',g:false});sc-=.3}
  if(t==='road'){tags.push({t:'Opens land to build',g:true});sc+=.05}
  const title=sc>.5?'Great move!':sc>.08?'Good move':sc<-.5?'Bad move':sc<-.08?'Risky move':'Mixed reaction';
- mt.sort((a,b)=>b.a-a.a);const all=[...tags,...mt.slice(0,2)],seen=new Set(),uniq=all.filter(x=>!seen.has(x.t)&&seen.add(x.t)).sort((a,b)=>(b.g===(sc>=0))-(a.g===(sc>=0))).slice(0,3);
+ mt.sort((a,b)=>b.a-a.a);const all=[...tags,...mt.slice(0,2)],seen=new Set(),u=all.filter(x=>!seen.has(x.t)&&seen.add(x.t)),dom=u.filter(x=>x.g===(sc>=0)),oth=u.filter(x=>x.g!==(sc>=0));
+ const uniq=[...dom.slice(0,oth.length?2:3),...oth.slice(0,1)];
  return{title,good:sc>.08,bad:sc<-.08,tags:uniq};
 }
 function showFlair(i,r,cost){
@@ -932,6 +998,38 @@ function loseScreen(why,body){
   btns:[{t:'See how it went',f:()=>openSummary(true)},{t:'Start a new city',f:newGame}]});
 }
 
+/* ---------- save & load across sessions ---------- */
+const saveObj=()=>({app:'harbor-planner',v:1,saved:new Date().toISOString(),S,G});
+function saveFile(){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(saveObj())],{type:'application/json'}));
+ a.download=`harbor-planner-${MON[S.month%12].toLowerCase()}-${2027+Math.floor(S.month/12)}.json`;document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Saved. Look in your downloads.','good');
+}
+async function toCode(){
+ const txt=JSON.stringify(saveObj());
+ try{const buf=new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  let bin='';for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));return'HP1:'+btoa(bin)}
+ catch(e){return'HP0:'+btoa(unescape(encodeURIComponent(txt)))}
+}
+async function fromCode(code){
+ code=code.trim();const b64=code.slice(4).replace(/\s/g,'');
+ if(code.startsWith('HP1:')){const u=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0));return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+ if(code.startsWith('HP0:'))return decodeURIComponent(escape(atob(b64)));
+ return code;
+}
+function validSave(d){
+ return d&&d.app==='harbor-planner'&&Array.isArray(d.G)&&d.G.length===W*H&&d.G.every(c=>c&&typeof c.t==='string'&&c.t in NAMES&&typeof(c.lvl||0)==='number')
+  &&d.S&&d.S.k&&typeof d.S.month==='number'&&typeof d.S.cash==='number'&&typeof d.S.mill==='number'&&d.S.grp&&typeof d.S.app==='number';
+}
+function loadSave(text){
+ let d;try{d=JSON.parse(text)}catch(e){d=null}
+ if(!validSave(d))return toast("That isn't a Harbor Planner save, or it's incomplete.",'bad');
+ $('sheet').classList.remove('open');
+ const when=new Date(d.saved);
+ showModal({kind:'Load game',title:'Load this saved game?',body:`This game is at ${mdate(d.S.month)}${isNaN(when)?'':`, saved ${when.toLocaleDateString()}`}. It replaces the game you're playing now.`,
+  choices:[{t:'Load it',f:()=>{stopAuto();S=d.S;G=d.G;migrate();sel=-1;save();refresh();toast('Game loaded.','good')}},{t:'Cancel',f:()=>{}}]});
+}
+
 /* ---------- input ---------- */
 const pts=new Map();let drag=null,pinch=null,moved=false;
 const zoomAt=(f,sx,sy)=>{const ns=clamp(cam.s*f,6,48),wx=cam.x+sx/cam.s,wy=cam.y+sy/cam.s;cam.s=ns;cam.x=wx-sx/ns;cam.y=wy-sy/ns;dirty=true};
@@ -949,7 +1047,10 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientR
 const centerZoom=f=>{const r=cv.getBoundingClientRect();zoomAt(f,r.width/2,r.height/2)};
 $('zin').onclick=()=>centerZoom(1.3);$('zout').onclick=()=>centerZoom(1/1.3);
 $('fit').onclick=()=>{const r=cv.getBoundingClientRect();cam.s=Math.min(r.width/W,r.height/H);cam.x=(W-r.width/cam.s)/2;cam.y=(H-r.height/cam.s)/2;dirty=true};
-$('flood').onclick=()=>{showFlood=!showFlood;$('flood').classList.toggle('on',showFlood);dirty=true;if(showFlood)toast('Blue: flood zone. Green: protected by a seawall.')};
+function setOverlay(n){overlay=n;const b=$('flood');b.classList.toggle('on',n>0);b.textContent=n===2?'\u25A6':'\u2248';b.setAttribute('aria-label',['Show flood risk','Show land status','Hide map overlay'][n]);dirty=true;
+ if(n===1)toast('Flood risk. Blue: unprotected flood zone. Green: protected by a seawall. Tap again for land status.');
+ if(n===2)toast('Land status. Green: developable. Dark green: protected parkland. Red: restricted (wetlands, federal and campus land, highways, rail).')}
+$('flood').onclick=()=>setOverlay((overlay+1)%3);
 $('brush').onclick=()=>{brush=brush===1?3:1;$('brush').textContent=brush+'×';$('brush').classList.toggle('on',brush===3);toast(brush===3?'Zoning brush: 3×3 blocks':'Zoning brush: 1 block');dirty=true};
 $('tools').onclick=e=>{const b=e.target.closest('.tool');if(!b)return;tool=b.dataset.t;if(tool!=='inspect')sel=-1;renderTools();refresh()};
 $('next').onclick=step;
