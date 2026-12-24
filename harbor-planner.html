@@ -134,6 +134,11 @@ button:focus-visible{outline:3px solid var(--glass);outline-offset:2px}
 .tcard .btn{flex:none;width:100%}
 .diff{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .diff.d1{background:#dff1e5;color:#1f6b3a}.diff.d2{background:#fbefd0;color:#7a5a00}.diff.d3{background:#fde0d8;color:#a2361a}
+.survey{background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:14px}
+.sq{margin:12px 0 6px;font-weight:600;font-size:15px}
+.chips2{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 12px;min-height:40px;font:500 14px "Golos Text",sans-serif;text-align:left}
+.chip.on{border-color:var(--teal);background:var(--teal);color:#fff}
 #sheet h2{margin:0 0 4px;font-size:22px}
 #sheet h3{margin:16px 0 6px;font-size:15px}
 .row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:14px}
@@ -242,7 +247,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--coral)}
  <p>Want to test a policy before trying it for real? Scenarios lets you pick a situation (the town's key redevelopment site, a shipyard hiring boom, a rough hurricane season, a budget gap, or in Waterford, Millstone closing early), choose your moves, and run five years in seconds. You get the pros and cons compared with doing nothing, the numbers, and an approval chart.</p>
 
  <h3>Check how you're doing</h3>
- <p>Open City Hall any time for a <b>Progress report</b>: what went well and what went badly, your numbers then and now, and every decision you made with what happened to the city in the 6 months after it. Tap <b>End game</b> for a final report. Both can be copied to share or compare in a group.</p>
+ <p>Open City Hall any time for a <b>Progress report</b>: what went well and what went badly, your numbers then and now, and every decision you made with what happened to the city in the 6 months after it. Tap <b>End game</b> for a final report. The final report also has a short, optional survey, and a Share button to send your results to friends, a class or a workshop.</p>
  <p>To keep a game for later, open City Hall and use <b>Save to file</b> or <b>Copy save code</b>, then load it on any device.</p>
 
  <h3>The tradeoffs it makes visible</h3>
@@ -995,6 +1000,48 @@ function renderScen(){
  $('close').onclick=()=>$('sheet').classList.remove('open');
 }
 
+/* ---------- end-of-game survey ----------
+   shortcut: answers go nowhere until SURVEY_FORM.url holds SECOG's form link (https). For a Google Form,
+   map each key below to its question's entry ID in fields (from the form's "Get pre-filled link") to fill answers in;
+   any other form opens blank and the answers are copied so the player can paste them. */
+const SURVEY_FORM={url:'',fields:null};
+const SQ=[
+ {k:'values',q:'What mattered most to you as planner? Pick up to two.',max:2,opts:['Housing people can afford','Keeping taxes low','Protecting against floods','Jobs and businesses','Parks and the environment','Keeping neighborhoods as they are']},
+ {k:'learned',q:'What did you learn? Pick any.',opts:['Building in flood zones is risky and costly','Different kinds of housing pay different taxes','Raising taxes slows growth','Every choice upsets someone','Flood protection costs money up front','Regional jobs shape local growth']},
+ {k:'view',q:'After playing, how do you see local planning decisions?',max:1,opts:['I understand them much better','A little better','About the same','I\u2019m less sure than before']},
+ {k:'home',q:'Where do you live? (optional)',max:1,opts:['New London','Groton','Stonington','Waterford','East Lyme','Another southeastern CT town','Somewhere else']}];
+const surveyOn=()=>/^https:\/\//.test(SURVEY_FORM.url);
+function survey(){S.survey=S.survey||{values:[],learned:[],view:[],home:[],comment:''};return S.survey}
+function surveyHTML(){
+ const a=survey();
+ return`<div class="survey"><h3 style="margin-top:0">Quick survey <span class="note">· optional, about a minute</span></h3>
+ <p class="note" style="margin-top:0">Anonymous. Nothing leaves your device unless you tap ${surveyOn()?'Send or Share':'Share'}.</p>
+ ${SQ.map(q=>`<p class="sq">${esc(q.q)}</p><div class="chips2">${q.opts.map(o=>`<button class="chip${a[q.k].includes(o)?' on':''}" data-k="${q.k}" data-v="${esc(o)}" aria-pressed="${a[q.k].includes(o)}">${esc(o)}</button>`).join('')}</div>`).join('')}
+ <p class="sq">Anything else you learned or want SECOG to know? (optional)</p>
+ <textarea id="svComment" class="codebox" maxlength="500" style="height:70px;font:15px 'Golos Text',sans-serif" placeholder="Type here">${esc(a.comment)}</textarea>
+ ${surveyOn()?`<button class="btn go" id="svSend" style="width:100%;margin-top:8px">${a.sent?'Sent. Send again':'Send to SECOG'}</button>`:''}
+ </div>`;
+}
+function surveyLines(){const a=survey(),L=[];for(const q of SQ)if(a[q.k].length)L.push(`${q.q.replace(/ (Pick|\().*$/,'')} ${a[q.k].join('; ')}`);if(a.comment.trim())L.push('Comment: '+a.comment.trim());return L}
+function wireSurvey(){
+ $('sheet').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const a=survey(),k=b.dataset.k,v=b.dataset.v,q=SQ.find(x=>x.k===k),arr=a[k];
+  const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else{if(q.max===1)arr.length=0;else if(q.max&&arr.length>=q.max)arr.shift();arr.push(v)}
+  $('sheet').querySelectorAll(`.chip[data-k="${k}"]`).forEach(c=>{const on=arr.includes(c.dataset.v);c.classList.toggle('on',on);c.setAttribute('aria-pressed',on)});save()});
+ if($('svComment'))$('svComment').oninput=e=>{survey().comment=e.target.value.slice(0,500);save()};
+ if($('svSend'))$('svSend').onclick=()=>{
+  const a=survey(),game=`${TOWN().name}, ${S.month} months, ${Math.round(S.app)}% approval`;let url=SURVEY_FORM.url;
+  if(SURVEY_FORM.fields&&/docs\.google\.com\/forms/.test(url)){const f=SURVEY_FORM.fields,p=new URLSearchParams({usp:'pp_url'});
+   const add=(k,v)=>{if(f[k]&&v)p.append('entry.'+f[k],v)};for(const q of SQ)a[q.k].forEach(v=>add(q.k,v));add('comment',a.comment.trim());add('game',game);url=url.split('?')[0]+'?'+p}
+  const txt=[`Harbor Planner survey (${game})`,...surveyLines()].join('\n');
+  try{navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}
+  const l=document.createElement('a');l.href=url;l.target='_blank';l.rel='noopener';document.body.appendChild(l);l.click();l.remove();
+  a.sent=1;save();$('svSend').textContent='Sent. Send again';toast('Opening SECOG\u2019s survey. Your answers are copied too, in case you need to paste them.','good')};
+}
+async function shareText(t){
+ if(navigator.share){try{await navigator.share({title:'My Harbor Planner results',text:t});return'shared'}catch(e){if(e&&e.name==='AbortError')return'cancel'}}
+ try{await navigator.clipboard.writeText(t);return'copied'}catch(e){return'fail'}
+}
+
 /* ---------- decision log & progress report ---------- */
 const mdate=m=>`${MON[m%12]} ${2027+Math.floor(m/12)}`;
 function snapLite(){const s=stats();return{m:S.month,pop:s.pop,homes:s.units*S.k.pop/2.3,jobs:s.jobs,gl:s.gl,net:s.net,cash:S.cash,app:S.app,grp:{...S.grp}}}
@@ -1039,20 +1086,27 @@ function openSummary(final){
  <div class="note">${months} month${months===1?'':'s'} in office · ${mdate(0)} to ${mdate(months)}${elec.length?` · ${won} of ${elec.length} election${elec.length>1?'s':''} won`:''}</div>
  <div class="head">${esc(head)}</div>
  ${months?`<div class="pc"><div><h4 class="up">What went well</h4><ul>${J.pros.length?J.pros.map(x=>`<li>${esc(x)}</li>`).join(''):'<li>No big gains yet.</li>'}</ul></div><div><h4 class="dn">What went badly</h4><ul>${J.cons.length?J.cons.map(x=>`<li>${esc(x)}</li>`).join(''):'<li>No big setbacks.</li>'}</ul></div></div>`:''}
+ ${final?surveyHTML():''}
  <h3>Then and now</h3><table class="mt"><tr><th></th><th>Start</th><th>Now</th><th>Change</th></tr>${rows.map(([l,a,b,f])=>`<tr><td>${l}</td><td>${f(a)}</td><td>${f(b)}</td><td>${chg(a,b,f)}</td></tr>`).join('')}</table>
  <p class="note">Spent ${money(S.spentTotal||0)} on projects · ${S.storms||0} storm${S.storms===1?'':'s'} · ${num(S.dmgTotal||0)} blocks damaged</p>
  ${series.length>2?`<h3>Approval over time</h3><div class="chart">${apprChart(series,null)}</div>`:''}
  <h3>Your decisions</h3>${D.length?`${D.length>shown.length?`<p class="note">Showing your last ${shown.length} of ${D.length} decisions.</p>`:''}${shown.map(e=>{const d=decText(e),o=outcome(e);return`<div class="dec"><div class="when">${mdate(e.m)} · ${esc(d.cat)}</div><b>${esc(d.t)}</b>${d.cost?` <span class="note">· ${money(d.cost)}</span>`:''}${o?`<div class="out">${o}</div>`:''}</div>`}).join('')}`:'<p class="note">No decisions yet. Zone some blocks, change the tax rate, or respond to an event, and they will show up here.</p>'}
  <p class="note">Outcomes show how the whole city changed in the 6 months after each decision, so other events in that time play a part too.</p>
- <div class="done"><button class="btn" id="copySum">Copy summary</button>${final?`<button class="btn go" id="newC">Start a new city</button>${S.over?'':'<button class="btn" id="keep">Keep playing</button>'}`:'<button class="btn go" id="keep">Keep playing</button>'}</div>`;
+ ${final?`<label class="note" style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="incSv" checked style="width:20px;height:20px"> Include my survey answers when I share</label>`:''}
+ <div class="done"><button class="btn" id="copySum">Share results</button>${final?`<button class="btn go" id="newC">Start a new city</button>${S.over?'':'<button class="btn" id="keep">Keep playing</button>'}`:'<button class="btn go" id="keep">Keep playing</button>'}</div>`;
  $('sheet').classList.add('open');$('sheet').scrollTop=0;
  if($('keep'))$('keep').onclick=()=>$('sheet').classList.remove('open');
  if($('newC'))$('newC').onclick=()=>{$('sheet').classList.remove('open');newGame()};
- $('copySum').onclick=()=>{const txt=[`Harbor Planner: ${TOWN().name}, ${final?'final':'progress'} report`,`${months} months in office (${mdate(0)} to ${mdate(months)})`,head,'',
-  'What went well:',...(J.pros.length?J.pros:['No big gains yet.']).map(x=>'- '+x),'What went badly:',...(J.cons.length?J.cons:['No big setbacks.']).map(x=>'- '+x),'','Decisions:',
-  ...D.map(e=>{const d=decText(e);return`- ${mdate(e.m)}: ${d.t}${d.cost?` (${money(d.cost)})`:''}`})].join('\n');
-  const done=()=>{$('copySum').textContent='Copied'};
-  try{navigator.clipboard.writeText(txt).then(done,()=>{$('copySum').textContent='Copy not allowed here'})}catch(e){$('copySum').textContent='Copy not allowed here'}};
+ if(final)wireSurvey();
+ $('copySum').onclick=async()=>{const sv=final&&$('incSv')&&$('incSv').checked?surveyLines():[];
+  const top=D.filter(e=>e.type!=='election').slice(-8);
+  const txt=[`My Harbor Planner results: ${TOWN().name}, ${final?'final':'progress'} report`,`${months} months in office (${mdate(0)} to ${mdate(months)})${elec.length?`, ${won} of ${elec.length} elections won`:''}`,head,'',
+   'What went well:',...(J.pros.length?J.pros:['No big gains yet.']).map(x=>'- '+x),'What went badly:',...(J.cons.length?J.cons:['No big setbacks.']).map(x=>'- '+x),
+   ...(top.length?['','Key decisions:',...top.map(e=>{const d=decText(e);return`- ${mdate(e.m)}: ${d.t}${d.cost?` (${money(d.cost)})`:''}`})]:[]),
+   ...(sv.length?['','My survey answers:',...sv.map(x=>'- '+x)]:[]),'',`Play it: ${location.href.split('#')[0]}`].join('\n');
+  const r=await shareText(txt),b=$('copySum');
+  if(r==='copied')b.textContent='Copied to share';else if(r==='shared')b.textContent='Shared';
+  else if(r==='fail'){b.textContent='Copy it below';let box=$('shareBox');if(!box){box=document.createElement('textarea');box.id='shareBox';box.className='codebox';box.style.height='160px';b.parentNode.after(box)}box.value=txt;box.select()}};
 }
 
 /* ---------- flair: rate each move on the map ---------- */
@@ -1234,7 +1288,7 @@ if(!load())newGame('nl');else{migrate();refresh()}
 renderTownGrid();$('aboutPlay').textContent=S.month>0?`Continue in ${TOWN().name}`:`Start in ${TOWN().name}`;
 {const r=cv.getBoundingClientRect();cam.s=clamp(r.width/26,14,26);cam.x=44-r.width/cam.s/2;cam.y=21-r.height/cam.s/2;dirty=true}
 loop();
-window.__game={step,stats:()=>stats(),S:()=>S,G:()=>G,apply,setTool:t=>{tool=t}};
+window.__game={form:SURVEY_FORM,step,stats:()=>stats(),S:()=>S,G:()=>G,apply,setTool:t=>{tool=t}};
 }
 </script>
 </body>
