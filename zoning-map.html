@@ -240,7 +240,7 @@ async function analyze(ll){
       ${z?.Purpose||z?.CorePurpose?`<details class="fine"><summary>Zone purpose</summary>${esc(z.Purpose||z.CorePurpose)}</details>`:''}
       ${z?.NoteableAllowedUses||z?.AllowedUses?`<p class="fine"><b>Allowed uses:</b> ${esc(z.AllowedUses||z.NoteableAllowedUses)}</p>`:''}
       ${sw?`<p class="fine">Sewer: ${esc(sw.TOWN||'')} system to ${esc(sw.TreatmentFacility||'treatment plant')}.</p>`:''}
-      <p class="fine">Screening estimate from the zoning layer, not a zoning determination. Zone rules come from a December 2026 read of each town's regulations; floating and planned districts set theirs per project. ${regs?'Confirm in the '+regs+'.':''} <a href="wastewater-siting.html">Wastewater Siting</a> screens septic suitability.</p>`;
+      <p class="fine">Screening estimate from the zoning layer, not a zoning determination. Zone rules come from a December 2026 read of each town's regulations; floating and planned districts set theirs per project. ${regs?'Confirm in the '+regs+'.':''}</p>`;
     box.closest('aside').scrollTop=0;
   }catch(e){if(my===seq)box.innerHTML='<p>Could not look this up: '+esc(e.message)+'</p>'}
 }
