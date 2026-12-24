@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Then and Now: Aerial Photos | SECOG</title>
-<meta name="description" content="Slide between aerial photos of Connecticut from 1934 to 2025 and see how places have changed.">
+<meta name="description" content="Slide between aerial photos of Connecticut from 1934 to 2023 and see how places have changed.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700;800&display=swap">
@@ -60,7 +60,7 @@ button{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:70
 {
 const $=id=>document.getElementById(id);
 const ROOT='https://cteco.uconn.edu/ctraster/rest/services/';
-// year: [label, image service, closest zoom with real detail]
+// year: [label, image service, closest zoom with real detail]. NAIP_2025 is left out: CT ECO returns a checkerboard for it up close (checked Dec 2026).
 const YEARS={
   1934:['1934','images/Mosaic_1934_MAGIC',18],
   1990:['1990','images/Ortho_1990',18],
@@ -69,8 +69,8 @@ const YEARS={
   2012:['2012','images/Ortho_2012',19],
   2016:['2016','images/Ortho_2016',20],
   2019:['2019','images/Ortho_2019',20],
+  2021:['2021','images/NAIP_2021',19],
   2023:['2023','images/Ortho_2023',20],
-  2025:['2025','images/NAIP_2025',19],
   land:['Land surface','elevation/Hillshade',18]
 };
 // The photo services have no usable tile cache for every year, so each map tile asks for its own picture.
@@ -81,7 +81,7 @@ const Photo=L.TileLayer.extend({getTileUrl(c){
 const h=new URLSearchParams(location.hash.slice(1)),num=(k,lo,hi,d)=>{const v=parseFloat(h.get(k));return v>=lo&&v<=hi?v:d};
 const map=L.map('map',{zoomControl:false,minZoom:9,maxZoom:20,maxBounds:[[40.7,-74.2],[42.3,-71.3]]}).setView([num('lat',40.9,42.1,41.3625),num('lng',-73.8,-71.7,-72.0885)],num('z',9,20,15));
 L.control.zoom({position:'bottomright'}).addTo(map);
-map.attributionControl.setPrefix('').addAttribution('Photos: <a href="https://cteco.uconn.edu">CT ECO, UConn</a>; 1934 from UConn MAGIC; 2008 and 2025 from USDA NAIP');
+map.attributionControl.setPrefix('').addAttribution('Photos: <a href="https://cteco.uconn.edu">CT ECO, UConn</a>; 1934 from UConn MAGIC; 2008 and 2021 from USDA NAIP');
 const side={L:{year:h.get('left') in YEARS?h.get('left'):'1934'},R:{year:h.get('right') in YEARS?h.get('right'):'2023'}};
 let split=num('split',0,100,50),failed=false,timer;
 const say=(t,ms)=>{clearTimeout(timer);$('msg').textContent=t;if(ms)timer=setTimeout(()=>$('msg').textContent='',ms)};
