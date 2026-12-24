@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Then and Now: Aerial Photos | SECOG</title>
+<meta name="description" content="Slide between aerial photos of Connecticut from 1934 to 2023 and see how places have changed.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700;800&display=swap">
+<style>
+:root{--navy:#20326e;--blue:#1f73ae;--green:#76b053;--line:#d6dae3;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;font:16px/1.4 "Golos Text",system-ui,sans-serif;color:var(--navy);background:#fff}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:10px 16px;border-bottom:4px solid var(--green)}
+header .logo{line-height:0}header .logo svg{height:30px;width:auto}
+h1{font-size:22px;line-height:1.15;font-weight:800;margin:0}
+.back{font-size:14px;font-weight:500;color:var(--blue)}
+form{display:flex;gap:6px;margin-left:auto;flex:0 1 380px}
+input[type=search],select,button{font:inherit;min-height:44px;border-radius:6px;border:1px solid #8b93a8;background:#fff;color:var(--navy);padding:0 12px}
+input[type=search]{flex:1;min-width:0}
+button{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700;cursor:pointer}
+:focus-visible{outline:3px solid #ffb000;outline-offset:2px}
+#wrap{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:#d9dce3}
+.year{position:absolute;top:12px;z-index:900;display:flex;flex-direction:column;gap:2px;background:#fff;border-radius:8px;padding:8px 10px;box-shadow:0 1px 6px #0005;max-width:44%}
+.year span{font-size:13px;font-weight:500}.year select{font-weight:700;font-size:17px;max-width:100%}
+#yl{left:12px}#yr{right:12px}
+#bar{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;z-index:800;cursor:ew-resize;touch-action:none}
+#bar::before{content:"";position:absolute;inset:0 20px;background:#fff;box-shadow:0 0 4px #0009}
+#bar i{position:absolute;top:50%;left:0;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:var(--navy);border:3px solid #fff;box-shadow:0 1px 6px #0008;display:grid;place-items:center;color:#fff;font:700 18px/1 system-ui}
+#bar:focus-visible{outline:0}#bar:focus-visible i{outline:3px solid #ffb000;outline-offset:2px}
+#foot{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:900;display:flex;gap:8px;align-items:center;white-space:nowrap}
+#foot label{display:flex;align-items:center;gap:8px;min-height:44px;background:#fff;border-radius:6px;padding:0 12px;box-shadow:0 1px 6px #0005;cursor:pointer}
+#foot input{width:18px;height:18px;accent-color:var(--navy)}
+#msg{position:absolute;left:50%;top:104px;transform:translateX(-50%);z-index:950;background:var(--navy);color:#fff;border-radius:6px;padding:8px 14px;font-size:15px;text-align:center;max-width:min(420px,90%)}
+#msg:empty{display:none}
+.leaflet-container{font:inherit}.leaflet-control-attribution{font-size:11px}
+@media(max-width:700px){header{padding:8px 12px;gap:8px 14px}form{flex-basis:100%;margin:0}h1{font-size:19px}header .logo svg{height:24px}.year select{padding:0 6px;font-size:16px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="https://secogct.gov" title="Southeastern Connecticut Council of Governments"><svg xmlns="http://www.w3.org/2000/svg" width="171.275" height="36" viewBox="0 0 171.275 36" role="img" aria-label="SECOG"><path d="M18.362,40.907v7.736a.5.5,0,0,1-.5.5H8.546A7.886,7.886,0,0,1,.668,41.265v-.358a.5.5,0,0,1,.5-.5h16.7a.5.5,0,0,1,.5.5" transform="translate(-0.443 -26.77)" fill="#00619f"/><path d="M70.737,48.371v.294a.476.476,0,0,1-.476.477H57.685a.476.476,0,0,1-.476-.477V40.884a.476.476,0,0,1,.476-.476h5.089a7.973,7.973,0,0,1,7.964,7.963" transform="translate(-37.9 -26.77)" fill="#2a6b2e"/><path d="M10,.859V11.311a.859.859,0,0,1-.859.858H.858A.858.858,0,0,1,0,11.311V9.139A9.15,9.15,0,0,1,9.139,0,.86.86,0,0,1,10,.859" transform="translate(0 0)" fill="#07265c"/><path d="M45.441,11.931a.52.52,0,0,1-.433.237H34.329a.562.562,0,0,1-.537-.583v-11A.563.563,0,0,1,34.329,0h6.3a.536.536,0,0,1,.493.352l4.382,11a.623.623,0,0,1-.061.578" transform="translate(-22.387 0)" fill="#6b993c"/><path d="M72.146,2.785V9.553a2.608,2.608,0,0,1-2.592,2.618h-4.3a.518.518,0,0,1-.476-.316L60.373.74a.525.525,0,0,1,.046-.5.506.506,0,0,1,.429-.232H69.4a2.762,2.762,0,0,1,2.744,2.773" transform="translate(-39.968 -0.008)" fill="#00619f"/><path d="M77.693,73.489a9.149,9.149,0,0,1-9.139,9.138.858.858,0,0,1-.857-.858V71.318a.859.859,0,0,1,.857-.859h8.282a.859.859,0,0,1,.858.859Z" transform="translate(-44.848 -46.678)" fill="#6b993c"/><path d="M39.815,82.579h-6.3a.589.589,0,0,1-.541-.384l-4.381-11a.632.632,0,0,1,.541-.885H39.815a.613.613,0,0,1,.588.635v11a.613.613,0,0,1-.588.635" transform="translate(-18.913 -46.579)" fill="#07265c"/><path d="M13.708,82.4a.507.507,0,0,1-.43.232H4.725a2.762,2.762,0,0,1-2.744-2.773V73.092a2.608,2.608,0,0,1,2.591-2.618h4.3a.514.514,0,0,1,.475.316l4.406,11.116a.527.527,0,0,1-.046.5" transform="translate(-1.312 -46.688)" fill="#2a6b2e"/><g fill="#07265c"><path d="M139.349,40.163a15.711,15.711,0,0,1-6.049-1.015,8.233,8.233,0,0,1-3.688-2.829,7.892,7.892,0,0,1-1.385-4.234h5.853a3.709,3.709,0,0,0,1.424,2.342,6.715,6.715,0,0,0,3.844.819,8.016,8.016,0,0,0,4.039-.761,2.409,2.409,0,0,0,1.229-2.166,2.628,2.628,0,0,0-.722-1.912,5.729,5.729,0,0,0-2.2-1.268,28.073,28.073,0,0,0-3.863-1,19.294,19.294,0,0,1-4.761-1.522,7.12,7.12,0,0,1-3.024-2.654,7.985,7.985,0,0,1-1.034-4.254,6.79,6.79,0,0,1,1.268-4.117,8.291,8.291,0,0,1,3.59-2.712,14.1,14.1,0,0,1,5.483-.975,14.275,14.275,0,0,1,5.639.956,7.508,7.508,0,0,1,3.356,2.673A8.418,8.418,0,0,1,149.69,19.6h-5.815a3.3,3.3,0,0,0-1.288-2.088,5.83,5.83,0,0,0-3.239-.683,6.143,6.143,0,0,0-3.4.742,2.294,2.294,0,0,0-1.093,1.99,2.637,2.637,0,0,0,1.5,2.38,16.282,16.282,0,0,0,4.741,1.483,26.831,26.831,0,0,1,3.961,1.054,9.837,9.837,0,0,1,2.946,1.619,6.485,6.485,0,0,1,1.834,2.4,8.331,8.331,0,0,1,.624,3.4,7.445,7.445,0,0,1-1.307,4.371,8.3,8.3,0,0,1-3.785,2.888,15.934,15.934,0,0,1-6.029,1.015" transform="translate(-84.949 -7.89)"/><path d="M206.849,40.614V13.3h19.043v4.839H212.7v6.088h12.019v4.683H212.7v6.868h13.19v4.839Z" transform="translate(-137.035 -8.81)"/><path d="M284.931,40.163a13.746,13.746,0,0,1-6.342-1.424,10,10,0,0,1-4.37-4.488,17.513,17.513,0,0,1-1.581-8.019v-.78a17.915,17.915,0,0,1,.937-6.146,10.964,10.964,0,0,1,2.634-4.195,10.675,10.675,0,0,1,3.922-2.42,14.406,14.406,0,0,1,4.8-.78,15.876,15.876,0,0,1,4.312.566,11.2,11.2,0,0,1,3.571,1.7A8.483,8.483,0,0,1,295.33,17.1a10.283,10.283,0,0,1,1.112,4.215h-6.088a5.267,5.267,0,0,0-1.873-3.4,5.717,5.717,0,0,0-3.551-1.093,6.051,6.051,0,0,0-3.044.8A5.743,5.743,0,0,0,279.6,20.3a12.358,12.358,0,0,0-.878,5.151v.78a14.549,14.549,0,0,0,.546,4.312,7.693,7.693,0,0,0,1.444,2.771,5.31,5.31,0,0,0,1.99,1.483,5.8,5.8,0,0,0,2.225.449,5.7,5.7,0,0,0,3.668-1.151,4.967,4.967,0,0,0,1.756-3.337h6.088a11.315,11.315,0,0,1-1.132,4.351,8.225,8.225,0,0,1-2.458,2.927,10.1,10.1,0,0,1-3.551,1.619,18,18,0,0,1-4.371.507" transform="translate(-180.62 -7.89)"/><path d="M363.328,40.163a15.1,15.1,0,0,1-4.878-.78,11.511,11.511,0,0,1-4.117-2.439,11.253,11.253,0,0,1-2.849-4.312,17.634,17.634,0,0,1-1.034-6.4v-.78a16.371,16.371,0,0,1,1.034-6.146,11.207,11.207,0,0,1,2.849-4.195,11.676,11.676,0,0,1,4.117-2.42,15.637,15.637,0,0,1,9.756,0,11.682,11.682,0,0,1,4.117,2.42,11.216,11.216,0,0,1,2.849,4.195,16.385,16.385,0,0,1,1.034,6.146v.78a17.65,17.65,0,0,1-1.034,6.4,11.261,11.261,0,0,1-2.849,4.312,11.517,11.517,0,0,1-4.117,2.439,15.1,15.1,0,0,1-4.878.78m0-4.917a6.866,6.866,0,0,0,3.337-.839,6.066,6.066,0,0,0,2.5-2.81,12.463,12.463,0,0,0,.956-5.366v-.78a11.394,11.394,0,0,0-.956-5.093,6,6,0,0,0-2.5-2.712,7.163,7.163,0,0,0-6.654,0,5.966,5.966,0,0,0-2.517,2.712,11.39,11.39,0,0,0-.956,5.093v.78a12.459,12.459,0,0,0,.956,5.366,6.027,6.027,0,0,0,2.517,2.81,6.9,6.9,0,0,0,3.317.839" transform="translate(-232.169 -7.89)"/><path d="M447.3,40.163a14.41,14.41,0,0,1-6.5-1.424,10.323,10.323,0,0,1-4.527-4.488,16.808,16.808,0,0,1-1.659-8.019v-.78a17,17,0,0,1,.995-6.127,10.917,10.917,0,0,1,6.751-6.634,14.332,14.332,0,0,1,4.741-.78,15.189,15.189,0,0,1,4.273.566,10.6,10.6,0,0,1,3.414,1.678,9.184,9.184,0,0,1,2.459,2.81,12,12,0,0,1,1.366,3.961h-6.088a6.493,6.493,0,0,0-1.4-2.517,4.614,4.614,0,0,0-1.893-1.21,6.946,6.946,0,0,0-2.127-.331,6.4,6.4,0,0,0-3.18.819,5.742,5.742,0,0,0-2.342,2.693,12.133,12.133,0,0,0-.878,5.073v.78a14.181,14.181,0,0,0,.546,4.254,7.191,7.191,0,0,0,1.5,2.751,5.853,5.853,0,0,0,2.127,1.5,6.457,6.457,0,0,0,2.42.468,7.658,7.658,0,0,0,3.044-.585,5.166,5.166,0,0,0,2.244-1.854,6.533,6.533,0,0,0,1.034-3.259h-5.542V25.451h11.122v1.561a18.376,18.376,0,0,1-.839,5.873,10.653,10.653,0,0,1-2.42,4.1,9.783,9.783,0,0,1-3.766,2.4,14.434,14.434,0,0,1-4.878.78" transform="translate(-287.931 -7.89)"/></g></svg></a>
+  <h1>Then and Now</h1>
+  <a class="back" href="./">All maps</a>
+  <form id="find" role="search"><input type="search" id="q" aria-label="Address or place in Connecticut" placeholder="Address or place" autocomplete="off"><button>Find</button></form>
+</header>
+<div id="wrap">
+  <div id="map" aria-label="Aerial photo comparison map"></div>
+  <label class="year" id="yl"><span>Left photo</span><select id="L"></select></label>
+  <label class="year" id="yr"><span>Right photo</span><select id="R"></select></label>
+  <div id="bar" role="slider" tabindex="0" aria-label="Slide between the two photos" aria-valuemin="0" aria-valuemax="100"><i aria-hidden="true">&#8596;</i></div>
+  <div id="foot"><label><input type="checkbox" id="names">Road names</label><button type="button" id="share">Copy link</button></div>
+  <div id="msg" role="status"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const ROOT='https://cteco.uconn.edu/ctraster/rest/services/';
+// year: [label, image service, closest zoom with real detail]. NAIP_2025 is left out: CT ECO returns a checkerboard for it up close (checked Dec 2026).
+const YEARS={
+  1934:['1934','images/Mosaic_1934_MAGIC',18],
+  1990:['1990','images/Ortho_1990',18],
+  2004:['2004','images/Ortho_2004',19],
+  2008:['2008','images/NAIP_2008',18],
+  2012:['2012','images/Ortho_2012',19],
+  2016:['2016','images/Ortho_2016',20],
+  2019:['2019','images/Ortho_2019',20],
+  2021:['2021','images/NAIP_2021',19],
+  2023:['2023','images/Ortho_2023',20],
+  land:['Land surface','elevation/Hillshade',18]
+};
+// The photo services have no usable tile cache for every year, so each map tile asks for its own picture.
+const Photo=L.TileLayer.extend({getTileUrl(c){
+  const s=this.options.tileSize,m=this._map,a=L.CRS.EPSG3857.project(m.unproject([c.x*s,(c.y+1)*s],c.z)),b=L.CRS.EPSG3857.project(m.unproject([(c.x+1)*s,c.y*s],c.z));
+  return `${ROOT}${this._url}/ImageServer/exportImage?bbox=${a.x},${a.y},${b.x},${b.y}&bboxSR=3857&imageSR=3857&size=${s},${s}&format=jpgpng&f=image`;
+}});
+const h=new URLSearchParams(location.hash.slice(1)),num=(k,lo,hi,d)=>{const v=parseFloat(h.get(k));return v>=lo&&v<=hi?v:d};
+const map=L.map('map',{zoomControl:false,minZoom:9,maxZoom:20,maxBounds:[[40.7,-74.2],[42.3,-71.3]]}).setView([num('lat',40.9,42.1,41.3625),num('lng',-73.8,-71.7,-72.0885)],num('z',9,20,15));
+L.control.zoom({position:'bottomright'}).addTo(map);
+map.attributionControl.setPrefix('').addAttribution('Photos: <a href="https://cteco.uconn.edu">CT ECO, UConn</a>; 1934 from UConn MAGIC; 2008 and 2021 from USDA NAIP');
+const side={L:{year:h.get('left') in YEARS?h.get('left'):'1934'},R:{year:h.get('right') in YEARS?h.get('right'):'2023'}};
+let split=num('split',0,100,50),failed=false,timer;
+const say=(t,ms)=>{clearTimeout(timer);$('msg').textContent=t;if(ms)timer=setTimeout(()=>$('msg').textContent='',ms)};
+function busy(){
+  if(Object.values(side).some(s=>s.layer&&s.layer.isLoading()))say('Loading photos…');
+  else if(failed)say('Some photos didn’t load. Move the map to try again.',6000);
+  else if($('msg').textContent==='Loading photos…')say('');
+}
+function show(k){
+  const s=side[k],[,svc,z]=YEARS[s.year];
+  if(s.layer)s.layer.remove();
+  s.layer=new Photo(svc,{pane:k,tileSize:512,maxNativeZoom:z,maxZoom:20,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:1});
+  s.layer.on('loading',()=>{failed=false;busy()}).on('load',busy).on('tileerror',()=>failed=true).addTo(map);
+  save();
+}
+function clip(){
+  const z=map.getSize(),a=map.containerPointToLayerPoint([0,0]),b=map.containerPointToLayerPoint(z),x=a.x+z.x*split/100;
+  side.L.pane.style.clip=`rect(${a.y}px,${x}px,${b.y}px,${a.x}px)`;
+  side.R.pane.style.clip=`rect(${a.y}px,${b.x}px,${b.y}px,${x}px)`;
+  $('bar').style.left=split+'%';
+  $('bar').setAttribute('aria-valuenow',Math.round(split));
+}
+function save(){
+  const c=map.getCenter();
+  history.replaceState(null,'','#'+new URLSearchParams({lat:c.lat.toFixed(5),lng:c.lng.toFixed(5),z:map.getZoom(),left:side.L.year,right:side.R.year,split:Math.round(split)}));
+}
+for(const k of 'LR'){
+  const s=side[k],sel=$(k);
+  s.pane=map.createPane(k);s.pane.style.zIndex=210;
+  for(const y in YEARS)sel.add(new Option(YEARS[y][0],y,false,y===s.year));
+  sel.onchange=()=>{s.year=sel.value;show(k)};
+  show(k);
+}
+clip();
+map.on('move resize zoomend viewreset',clip).on('moveend',save);
+const bar=$('bar'),move=p=>{split=Math.min(100,Math.max(0,p));clip()};
+bar.onpointerdown=e=>{e.preventDefault();bar.focus({preventScroll:true});bar.setPointerCapture(e.pointerId)};
+bar.onpointermove=e=>{if(bar.hasPointerCapture(e.pointerId)){const r=$('wrap').getBoundingClientRect();move((e.clientX-r.left)/r.width*100)}};
+bar.onpointerup=save;
+bar.onkeydown=e=>{const p={ArrowLeft:split-2,ArrowDown:split-2,ArrowRight:split+2,ArrowUp:split+2,Home:0,End:100}[e.key];if(p!==undefined){e.preventDefault();move(p);save()}};
+map.createPane('names').style.cssText='z-index:300;pointer-events:none';
+const ref=n=>L.tileLayer(`https://services.arcgisonline.com/ArcGIS/rest/services/Reference/${n}/MapServer/tile/{z}/{y}/{x}`,{pane:'names',maxNativeZoom:19,maxZoom:20,attribution:'Road names &copy; Esri'});
+const names=L.layerGroup([ref('World_Transportation'),ref('World_Boundaries_and_Places')]);
+$('names').onchange=e=>e.target.checked?names.addTo(map):names.remove();
+$('share').onclick=async()=>{save();try{await navigator.clipboard.writeText(location.href);say('Link copied. It opens this same view.',4000)}catch{say('Copy the address from your browser’s address bar to share this view.',6000)}};
+let pin;
+$('find').onsubmit=async e=>{
+  e.preventDefault();const q=$('q').value.trim();if(!q)return;say('Searching…');
+  try{
+    const r=await fetch('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?'+new URLSearchParams({f:'json',SingleLine:q,searchExtent:'-73.73,40.95,-71.78,42.06',maxLocations:1,countryCode:'USA',outFields:'RegionAbbr'}));
+    const c=(await r.json()).candidates?.[0];
+    if(!c||c.score<75||c.attributes.RegionAbbr!=='CT'){say('No match in Connecticut. Try adding the town.',6000);return}
+    const at=[c.location.y,c.location.x];pin?.remove();
+    pin=L.circleMarker(at,{radius:14,color:'#ffb000',weight:4,fill:false,interactive:false}).addTo(map);setTimeout(()=>pin.remove(),8000);
+    say('');map.setView(at,17);
+  }catch{say('Search isn’t working right now. You can still move the map.',6000)}
+};
+}
+</script>
+</body>
+</html>
