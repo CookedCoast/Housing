@@ -164,7 +164,7 @@ function suggest(z,b,sewer,vacant){
     }else if(k==='multi'){
       if(!sewer)v='check';
       if(b.units===0)v='no';
-      why.push(sewer?'In a sewered area, which is what usually allows more homes per acre.':'No public sewer mapped here, so density depends on septic capacity. Run the parcel through Wastewater Siting.');
+      why.push(sewer?'In a sewered area, which is what usually allows more homes per acre.':'No public sewer mapped here, so density depends on septic capacity.');
       if(b.units!=null)why.push(`Zone rules allow up to about ${b.units} units on this lot.`);
       if(small){v='check';why.push(lotNote)}
     }else{
