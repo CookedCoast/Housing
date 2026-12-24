@@ -394,7 +394,7 @@ if(hasL){map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41
    renderer:L.canvas({pane:'parcels'}),style:()=>({color:'#222',weight:.7,opacity:.8,fill:false})}).addTo(map):null;
  $('pl').addEventListener('change',e=>plines&&(e.target.checked?plines.addTo(map):map.removeLayer(plines)));
  layer=L.featureGroup().addTo(map);
- map.on('dblclick',()=>{if(S.draw)finishDraw()});
+ map.on('dblclick',()=>{if(S.draw)finishDraw()});map.on('click',()=>clearPin());
  map.on('click',async e=>{if(!hasTurf)return;/* any click picks the parcel under it */const ll=[e.latlng.lng,e.latlng.lat];
   if(S.draw){S.dpts.push(ll);(S.dline||(S.dline=L.polyline([],{color:MAIN_COL[S.draw],weight:3,dashArray:'6 4'}).addTo(map))).setLatLngs(S.dpts.map(q=>[q[1],q[0]]));return}
   if(S.live){try{const q=(url,fields)=>fetch(url+'/query',{method:'POST',body:new URLSearchParams({f:'geojson',geometry:ll.join(','),geometryType:'esriGeometryPoint',inSR:'4326',
@@ -1156,10 +1156,14 @@ $('tSF').addEventListener('click',()=>setType('sf'));$('tMF').addEventListener('
 document.querySelectorAll('aside input:not([type=file])').forEach(i=>i.addEventListener('input',()=>update()));
 $('run').addEventListener('click',runAll);
 /* address search: Esri World Geocoder, limited to Connecticut; zooms and pans only, the parcel is added by clicking it */
-const GEOCODE='https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates';let addrPin=null;
+const GEOCODE='https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates';let addrPin=null,addrT=0;
+const clearPin=()=>{clearTimeout(addrT);if(addrPin&&map)map.removeLayer(addrPin);addrPin=null};
 function goAddr(c){$('addrList').hidden=true;$('addrQ').value=c.address;if(!map)return;const ll=[c.location.y,c.location.x];
- map.setView(ll,c.score>=90&&/Point|Address|Subaddress/.test(c.attributes?.Addr_type||'')?19:16);if(addrPin)map.removeLayer(addrPin);
- addrPin=L.marker(ll,{interactive:false,keyboard:false}).addTo(map);$('addrMsg').textContent='Click the parcel to add it.'}
+ map.setView(ll,c.score>=90&&/Point|Address|Subaddress/.test(c.attributes?.Addr_type||'')?19:16);clearPin();
+ // a ring rather than Leaflet's image pin; it goes on the next map click, an emptied search box, or after 8 s
+ addrPin=L.circleMarker(ll,{radius:11,color:cssv('--navy')||'#20326e',weight:3,fillColor:'#fff',fillOpacity:.35,interactive:false}).addTo(map);addrT=setTimeout(clearPin,8000);
+ $('addrMsg').textContent='Click the parcel to add it.'}
+$('addrQ').addEventListener('input',()=>{if(!$('addrQ').value){clearPin();$('addrMsg').textContent='';$('addrList').hidden=true}});
 $('addrForm').addEventListener('submit',async e=>{e.preventDefault();const q=$('addrQ').value.trim();if(!q)return;$('addrMsg').textContent='Searching…';$('addrList').hidden=true;
  try{const u=GEOCODE+'?'+new URLSearchParams({f:'json',SingleLine:q,maxLocations:6,outFields:'Addr_type',outSR:4326,searchExtent:'-73.73,40.95,-71.78,42.06',countryCode:'USA',location:'-72.1,41.45'});
   const j=await(await fetch(u)).json();if(j.error)throw new Error(j.error.message);const cs=(j.candidates||[]).filter(c=>c.score>=70);
