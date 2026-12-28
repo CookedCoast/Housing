@@ -1393,7 +1393,8 @@ function validSave(d){
   &&d.S&&d.S.k&&typeof d.S.month==='number'&&typeof d.S.cash==='number'&&typeof d.S.mill==='number'&&d.S.grp&&typeof d.S.app==='number'&&(d.S.town==null||d.S.town in TOWNS);
 }
 function loadSave(text){
- let d;try{d=JSON.parse(text)}catch(e){d=null}
+ // saves can come from other people: keep page markup out of their text
+ let d;try{d=JSON.parse(text,(k,v)=>typeof v==='string'?v.replace(/[<>"]/g,''):v)}catch(e){d=null}
  if(!validSave(d))return toast("That isn't a Harbor Planner save, or it's incomplete.",'bad');
  $('sheet').classList.remove('open');
  const when=new Date(d.saved);
