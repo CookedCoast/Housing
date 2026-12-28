@@ -344,9 +344,9 @@ document.addEventListener('dblclick',e=>{if(!edit)return;const t=e.target.closes
  inp.addEventListener('keydown',k=>{if(k.key==='Enter')done(true);if(k.key==='Escape')done(false)});inp.addEventListener('blur',()=>done(true))});
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
-<script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
+<script src="../vendor/leaflet/leaflet.js"></script>
+<script src="../vendor/turf-6.5.0/turf.min.js"></script>
+<script src="../vendor/esri-leaflet/esri-leaflet.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -1112,6 +1112,7 @@ function saveProject(){const inputs={};document.querySelectorAll('aside input:no
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(doc)],{type:'application/json'}));
  a.download=`wastewater-screening-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function openProject(doc){if(doc?.type!=='wastewater-siting-project'||!Array.isArray(doc.sites))throw new Error('this isn’t a saved wastewater screening project');
+ doc=JSON.parse(JSON.stringify(doc),(k,v)=>typeof v==='string'?v.replace(/[<>"]/g,''):v); // files can come from other people: keep page markup out of their text
  setType(doc.siteType==='mf'?'mf':'sf');  // first, so the saved stories and units win over its defaults
  for(const [id,v] of Object.entries(doc.inputs||{})){const el=$(id);if(!el||el.type==='file')continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v}
  S.sites=doc.sites.filter(x=>x&&x.f&&x.f.geometry).map(x=>({...x,st:x.st==='busy'?'pend':x.st,d:x.d||{},props:x.props||{}}));
@@ -1130,7 +1131,7 @@ function rowsOut(){return ranked().map(({s,r},i)=>({rank:r?i+1:'',name:s.name,st
  wetland_pct:s.d.wetland_pct==null?'':Math.round(s.d.wetland_pct),nddb:s.d.nddb??'',coastal_zone:s.d.coastal??'',usable_sf:r?.usable==null?'':Math.round(r.usable),flags:r?[...r.flags,...r.soft].join('; '):''}))}
 $('report').addEventListener('click',()=>{const c=cfg();openReport(ranked().filter(x=>!(c.hideBad&&x.r?.st==='bad')).map(x=>x.s))});
 $('copyCsv').addEventListener('click',async()=>{const o=rowsOut();if(!o.length)return;const h=Object.keys(o[0]);
- const csv=[h.join(','),...o.map(x=>h.map(k=>`"${String(x[k]).replace(/"/g,'""')}"`).join(','))].join('\n');
+ const csv=[h.join(','),...o.map(x=>h.map(k=>`"${String(x[k]).replace(/^(?=[=+\-@\t\r].)/,isNaN(x[k])?"'":"").replace(/"/g,'""')}"`).join(','))].join('\n');
  try{await navigator.clipboard.writeText(csv);$('copyCsv').textContent='Copied'}catch(e){$('copyCsv').textContent='Copy blocked'}setTimeout(()=>$('copyCsv').textContent='Copy results CSV',1800)});
 const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 if(framed)$('dlGeo').hidden=true;

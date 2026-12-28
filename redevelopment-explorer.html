@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Southeastern CT Redevelopment Explorer — Vacant & Underused Parcels by General Zoning</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<script src="vendor/leaflet/leaflet.js"></script>
 <style>
   :root{
     --ink:#1c2430; --muted:#5d6878; --line:#dfe3e8; --bg:#f6f7f9; --panel:#ffffff; --accent:#0b5cad;
@@ -752,7 +752,8 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') (function(){
 
   $('csv').onclick = () => {
     const cols = [['Type', p => p.kind === 'vacant' ? 'Vacant' : 'Underused'], ['Town', 'town'], ['Address', 'address'], ['Parcel ID', 'parcelId'], ['General zoning', p => CAT[p.cat].label], ['Mapped zone', 'zoneCls'], ['Mapped zone description', p => p.zoneCls || p.zoneDesc ? zinfo(p).longName : ''], ['Min lot size', p => p.zoneCls || p.zoneDesc ? zinfo(p).minLot : ''], ['Assessor zone', 'camaZone'], ['Assessor use code', 'use'], ['Assessor use', 'useDesc'], ['Acres', p => p.acres ? p.acres.toFixed(3) : ''], ['Assessed land', 'landVal'], ['Assessed land per acre', p => p.ppa ? Math.round(p.ppa) : ''], ['Appraised land', 'apprLand'], ['Appraised building', 'bldVal'], ['Appraised outbuildings', 'obVal'], ['Building-to-land ratio', p => p.kind === 'underused' ? p.ratio.toFixed(2) : ''], ['Assessed total', 'assessedTotal'], ['Appraised total', 'appraisedTotal'], ['Last sale date', 'saleDate'], ['Last sale price', 'salePrice'], ['Owner', 'owner'], ['Public or exempt', p => p.isPublic ? 'Yes' : 'No'], ['Assessor vacancy coding', p => p.vcat ? VCAT[p.vcat].label : ''], ['Existing sewer', p => { const s = sewerOf(p); return s ? s.existingCode : ''; }], ['Existing sewer detail', p => { const s = sewerOf(p); return s ? s.existing : ''; }], ['Proposed sewer', p => { const s = sewerOf(p); return s ? s.proposedCode : ''; }], ['Proposed sewer detail', p => { const s = sewerOf(p); return s ? s.proposed : ''; }], ['Latitude', p => p.pt ? p.pt[1].toFixed(6) : ''], ['Longitude', p => p.pt ? p.pt[0].toFixed(6) : '']];
-    const cell = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const cell = v => { v = v == null ? '' : String(v); if (/^[=+\-@\t\r]./.test(v) && isNaN(v)) v = "'" + v; // spreadsheets run text that starts like a formula
+      return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     const csv = [cols.map(c => cell(c[0])).join(',')].concat(filtered.map(p => cols.map(c => cell(typeof c[1] === 'function' ? c[1](p) : p[c[1]])).join(','))).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + csv], {type: 'text/csv'}));
